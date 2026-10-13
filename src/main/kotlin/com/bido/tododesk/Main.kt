@@ -2,6 +2,7 @@ package com.bido.tododesk
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
@@ -14,6 +15,7 @@ import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -99,23 +101,19 @@ private fun Root(app: AppState, nav: Nav) {
             app.tick()
         }
     }
-    Row(Modifier.fillMaxSize()) {
-        NavigationRail {
-            Page.values().forEach { p ->
-                NavigationRailItem(
-                    selected = nav.page == p,
-                    onClick = { nav.go(p) },
-                    icon = { Icon(p.icon, contentDescription = p.label) },
-                    label = { Text(p.label) },
-                )
-            }
-        }
-        Box(Modifier.weight(1f).fillMaxSize()) {
-            when (nav.page) {
-                Page.HOME -> HomeScreen(app, nav)
-                Page.TASKS -> TodoPage(app, nav)
-                Page.BUDGET -> BudgetPage(app, nav)
-                Page.SETTINGS -> SettingsScreen(app)
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val compact = maxWidth < 1000.dp
+        CompositionLocalProvider(LocalCompact provides compact) {
+            Row(Modifier.fillMaxSize()) {
+                Sidebar(app, nav, compact)
+                Box(Modifier.weight(1f).fillMaxSize()) {
+                    when (nav.page) {
+                        Page.HOME -> HomeScreen(app, nav)
+                        Page.TASKS -> TodoPage(app, nav)
+                        Page.BUDGET -> BudgetPage(app, nav)
+                        Page.SETTINGS -> SettingsScreen(app)
+                    }
+                }
             }
         }
     }

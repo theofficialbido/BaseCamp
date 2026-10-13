@@ -28,7 +28,7 @@ import java.util.Locale
 @Composable
 fun BudgetPage(app: AppState, nav: Nav) {
     Column(Modifier.fillMaxSize()) {
-        PageTabs(BudgetTabs, nav.budgetTab) { nav.budgetTab = it }
+        if (LocalCompact.current) PageTabs(BudgetTabs, nav.budgetTab) { nav.budgetTab = it }
         when (nav.budgetTab) {
             0 -> BudgetOverview(app, nav)
             1 -> BudgetSpending(app, nav)

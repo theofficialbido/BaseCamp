@@ -21,6 +21,10 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -69,6 +73,8 @@ fun HomeScreen(app: AppState, nav: Nav) {
             Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            HomeKpis(app, nav)
+            ActivityPanel(app)
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 if (maxWidth < 860.dp) {
                     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -82,7 +88,6 @@ fun HomeScreen(app: AppState, nav: Nav) {
                     }
                 }
             }
-            TodayStrip(app)
             AttentionPanel(app, nav)
         }
     }
@@ -228,30 +233,20 @@ private fun BudgetCard(app: AppState, nav: Nav, modifier: Modifier) {
 }
 
 @Composable
-private fun TodayStrip(app: AppState) {
-    val due = app.snapshot?.tasks.orEmpty().filter { !it.isMilestone && it.dueDay == app.today }
-    val done = due.count { it.done }
-    val b = app.budgetAnalysis
-    TileRow {
-        StatTile(
-            "Tasks due today",
-            if (app.snapshot == null) "-" else due.size.toString(),
-            Modifier.weight(1f),
-            hint = if (due.isEmpty()) "nothing scheduled" else done.toString() + " of " + due.size + " done",
-            tone = if (due.isNotEmpty() && done == due.size) Good else null,
-        )
-        StatTile(
-            "Spent today", b?.let { money(it.spentToday) } ?: "-", Modifier.weight(1f),
-            hint = b?.let { "safe per day " + money(it.forecast.safePerDay) } ?: "budget data not available",
-        )
-    }
-}
-
-@Composable
 private fun AttentionPanel(app: AppState, nav: Nav) {
-    val items = attentionItems(app)
+    var filter by remember { mutableStateOf(0) }
+    val items = attentionItems(app, 12)
+        .filter { filter == 0 || (filter == 1 && it.page == Page.TASKS) || (filter == 2 && it.page == Page.BUDGET) }.take(6)
     Panel(Modifier.fillMaxWidth()) {
-        SectionTitle("Needs attention")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { SectionTitle("Needs attention") }
+            listOf("All", "ToDo", "Budget").forEachIndexed { i, l ->
+                androidx.compose.material3.FilterChip(
+                    selected = filter == i, onClick = { filter = i }, label = { Text(l) },
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+        }
         if (items.isEmpty()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(10.dp).background(Good, CircleShape))

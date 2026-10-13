@@ -46,16 +46,18 @@ private val Light = lightColorScheme(
     primary = Indigo, secondary = Teal,
     background = Color(0xFFF4F5FA), surface = Color.White,
     surfaceVariant = Color(0xFFE8EAF6), onSurfaceVariant = Color(0xFF5F6477),
+    outlineVariant = Color(0xFFE1E4F0),
 )
 private val Dark = darkColorScheme(
     primary = Color(0xFF9FA8F0), onPrimary = Color(0xFF10131A), secondary = Color(0xFF4DB6AC),
     background = Color(0xFF10131A), surface = Color(0xFF1B1F2A),
     surfaceVariant = Color(0xFF2A2F3E), onSurfaceVariant = Color(0xFFA6ABBD),
+    outlineVariant = Color(0xFF30364A),
 )
 
 @Composable
 fun AppTheme(dark: Boolean, content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (dark) Dark else Light, content = content)
+    MaterialTheme(colorScheme = if (dark) Dark else Light, typography = AppTypography, content = content)
 }
 
 fun TrackStatus.color(): Color = when (this) {
@@ -95,10 +97,10 @@ class AppIconPainter : Painter() {
 fun GradientHeader(modifier: Modifier = Modifier, colors: List<Color> = listOf(Indigo, Teal), content: @Composable () -> Unit) {
     Box(
         modifier
-            .fillMaxWidth()
+            .fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 20.dp)
             .background(
                 Brush.linearGradient(colors),
-                RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp),
+                RoundedCornerShape(24.dp),
             )
             .padding(horizontal = 28.dp, vertical = 22.dp),
     ) { content() }
@@ -110,7 +112,8 @@ fun Panel(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
         modifier = modifier,
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(Modifier.padding(18.dp)) { content() }
     }
@@ -178,3 +181,11 @@ fun StatusPill(status: TrackStatus) {
 fun ScreenColumn(content: @Composable () -> Unit) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { content() }
 }
+
+/** Slightly tighter, heavier headings than the Material defaults, so pages scan faster. */
+private val AppTypography = androidx.compose.material3.Typography(
+    titleLarge = androidx.compose.ui.text.TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold),
+    titleMedium = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.1.sp),
+    bodyLarge = androidx.compose.ui.text.TextStyle(fontSize = 15.sp),
+    bodyMedium = androidx.compose.ui.text.TextStyle(fontSize = 14.sp),
+)

@@ -102,7 +102,7 @@ fun ChartEmpty(message: String, height: Dp = 120.dp) {
 @Composable
 private fun HoverChart(
     height: Dp, count: Int, leftPad: Dp, rightPad: Dp, snap: Boolean, description: String,
-    tooltip: (Int) -> String, draw: DrawScope.(hover: Int?) -> Unit,
+    tooltip: (Int) -> String, external: Int?, onHover: ((Int?) -> Unit)?, draw: DrawScope.(hover: Int?) -> Unit,
 ) {
     var hover by remember { mutableStateOf<Int?>(null) }
     var widthPx by remember { mutableStateOf(0) }
@@ -121,11 +121,13 @@ private fun HoverChart(
                     if (snap) Math.round(pos * (count - 1).coerceAtLeast(1)).toInt().coerceIn(0, count - 1)
                     else (pos * count).toInt().coerceIn(0, count - 1)
                 }
+                onHover?.invoke(hover)
             }
-            .onPointerEvent(PointerEventType.Exit) { hover = null },
+            .onPointerEvent(PointerEventType.Exit) { hover = null; onHover?.invoke(null) },
     ) {
-        Canvas(Modifier.fillMaxSize()) { draw(hover) }
-        hover?.let { i ->
+        val shown = hover ?: external
+        Canvas(Modifier.fillMaxSize()) { draw(shown) }
+        shown?.let { i ->
             Box(
                 Modifier.align(if (i < count / 2) Alignment.TopEnd else Alignment.TopStart).padding(start = leftPad + 4.dp, end = 8.dp)
                     .background(MaterialTheme.colorScheme.inverseSurface, RoundedCornerShape(8.dp)).padding(8.dp),
@@ -171,7 +173,7 @@ fun Sparkline(values: List<Double>, color: Color, modifier: Modifier = Modifier,
 fun GroupedBarChart(
     labels: List<String>, series: List<Series>, modifier: Modifier = Modifier, height: Dp = 240.dp,
     labelEvery: Int = 1, format: (Double) -> String = { compact(it) }, emptyText: String = "No data yet.",
-    markIndex: Int? = null, tipFormat: ((Double) -> String)? = null,
+    markIndex: Int? = null, tipFormat: ((Double) -> String)? = null, hoverIndex: Int? = null, onHover: ((Int?) -> Unit)? = null,
 ) {
     val max = series.flatMap { it.values }.filterNotNull().maxOrNull() ?: 0.0
     if (labels.isEmpty() || max <= 0.0) {
@@ -184,7 +186,7 @@ fun GroupedBarChart(
     val top = niceMax(max)
     val summary = "Bar chart of " + series.joinToString(" and ") { it.name } + " across " + labels.size + " periods"
     HoverChart(
-        height = height, count = labels.size, leftPad = 44.dp, rightPad = 0.dp, snap = false, description = summary,
+        height = height, count = labels.size, leftPad = 44.dp, rightPad = 0.dp, snap = false, description = summary, external = hoverIndex, onHover = onHover,
         tooltip = { i -> labels[i] + "\n" + series.joinToString("\n") { s -> s.name + ": " + (s.values.getOrNull(i)?.let(tipFormat ?: format) ?: "-") } },
     ) { hover ->
         val left = 44.dp.toPx()
@@ -217,7 +219,7 @@ fun GroupedBarChart(
 fun LineChart(
     labels: List<String>, series: List<Series>, modifier: Modifier = Modifier, height: Dp = 240.dp,
     labelEvery: Int = 1, format: (Double) -> String = { compact(it) }, emptyText: String = "No data yet.",
-    markIndex: Int? = null, tipFormat: ((Double) -> String)? = null,
+    markIndex: Int? = null, tipFormat: ((Double) -> String)? = null, hoverIndex: Int? = null, onHover: ((Int?) -> Unit)? = null,
 ) {
     val max = series.flatMap { it.values }.filterNotNull().maxOrNull() ?: 0.0
     if (labels.size < 2 || max <= 0.0) {
@@ -230,7 +232,7 @@ fun LineChart(
     val top = niceMax(max)
     val summary = "Line chart of " + series.joinToString(" and ") { it.name } + " across " + labels.size + " points"
     HoverChart(
-        height = height, count = labels.size, leftPad = 44.dp, rightPad = 8.dp, snap = true, description = summary,
+        height = height, count = labels.size, leftPad = 44.dp, rightPad = 8.dp, snap = true, description = summary, external = hoverIndex, onHover = onHover,
         tooltip = { i -> labels[i] + "\n" + series.joinToString("\n") { s -> s.name + ": " + (s.values.getOrNull(i)?.let(tipFormat ?: format) ?: "-") } },
     ) { hover ->
         val left = 44.dp.toPx()

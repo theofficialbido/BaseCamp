@@ -9,7 +9,7 @@ import androidx.compose.ui.Modifier
 @Composable
 fun TodoPage(app: AppState, nav: Nav) {
     Column(Modifier.fillMaxSize()) {
-        PageTabs(TodoTabs, nav.todoTab) { nav.todoTab = it }
+        if (LocalCompact.current) PageTabs(TodoTabs, nav.todoTab) { nav.todoTab = it }
         when (nav.todoTab) {
             0 -> DashboardScreen(app, onOpenSettings = { nav.go(Page.SETTINGS) })
             1 -> ReviewScreen(app)

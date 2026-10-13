@@ -240,6 +240,13 @@ object BudgetCalc {
             .sortedByDescending { it.total }
             .take(limit)
 
+    /** Spending per day between two dates inclusive, zero-filled. */
+    fun spendBetween(entries: List<Entry>, from: LocalDate, to: LocalDate): List<DayPoint> {
+        val byDay = entries.filter { !it.isIncome && it.date != null && !it.date.isBefore(from) && !it.date.isAfter(to) }
+            .groupBy { it.date!! }.mapValues { (_, v) -> v.sumOf { it.amount } }
+        return generateSequence(from) { it.plusDays(1) }.takeWhile { !it.isAfter(to) }.map { DayPoint(it, byDay[it] ?: 0.0) }.toList()
+    }
+
     private fun ratio(actual: Double, planned: Double) = if (planned == 0.0) 0.0 else actual / planned
     private fun parse(date: String?): LocalDate? = date?.let { runCatching { LocalDate.parse(it.take(10)) }.getOrNull() }
 }
