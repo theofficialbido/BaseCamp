@@ -8,10 +8,9 @@ import com.bido.todo.sync.SyncJson
 import com.bido.todo.sync.SyncSnapshot
 import com.bido.tododesk.budget.BudgetAnalysis
 import com.bido.tododesk.budget.BudgetCalc
-import com.bido.tododesk.budget.BudgetClient
 import com.bido.tododesk.budget.BudgetFetch
 import com.bido.tododesk.budget.BudgetState
-import com.bido.tododesk.budget.HelperConfig
+import com.bido.budgetsync.helper.MdnsAdvertiser
 import java.util.concurrent.TimeUnit
 import java.io.File
 import java.time.LocalDate
@@ -19,7 +18,13 @@ import java.util.UUID
 import java.util.concurrent.Executors
 
 /** All of the app's state in one place; screens read it and call its functions. */
-class AppState(val dir: DataDir, autoPollBudget: Boolean = true) {
+class AppState(
+    val dir: DataDir,
+    autoPollBudget: Boolean = true,
+    private val budgetDataDir: java.nio.file.Path = BudgetService.defaultDataDir(),
+) {
+    private val background = autoPollBudget
+    private var mdns: MdnsAdvertiser? = null
     var settings by mutableStateOf(AppSettings.load(dir))
         private set
     var snapshot by mutableStateOf<SyncSnapshot?>(null)
@@ -57,6 +62,8 @@ class AppState(val dir: DataDir, autoPollBudget: Boolean = true) {
         budgetState?.let { BudgetCalc.analyze(it, LocalDate.ofEpochDay(today)) }
     }
 
+    private var budgetService = BudgetService(java.nio.file.Paths.get(settings.workbookPath), budgetDataDir)
+
     private val budgetPoller = Executors.newSingleThreadScheduledExecutor { r ->
         Thread(r, "tododesk-budget").apply { isDaemon = true }
     }
@@ -86,11 +93,16 @@ class AppState(val dir: DataDir, autoPollBudget: Boolean = true) {
         server = null
         serverRunning = false
         serverError = null
-        val s = SyncServer(settings.port, { settings.token }) { receive(it) }
+        val s = SyncServer(settings.port, { settings.token }, { budgetService }, { refreshBudget() }) { receive(it) }
         try {
             s.start()
             server = s
             serverRunning = true
+            if (background) {
+                mdns?.stop()
+                mdns = MdnsAdvertiser(settings.port).also { it.start() }
+                budgetService.startBackups()
+            }
         } catch (e: Exception) {
             serverError = "Could not listen on port ${settings.port}: ${e.message ?: "port in use"}"
         }
@@ -99,6 +111,7 @@ class AppState(val dir: DataDir, autoPollBudget: Boolean = true) {
     fun shutdown() {
         server?.stop()
         budgetPoller.shutdownNow()
+        mdns?.stop()
     }
 
     internal fun receive(s: SyncSnapshot) {
@@ -143,13 +156,6 @@ class AppState(val dir: DataDir, autoPollBudget: Boolean = true) {
 
     // ---- budget polling -------------------------------------------------------------------------------------
 
-    /** Port and token to use: settings override the helper's own config.json; null when no token is known. */
-    fun budgetEndpoint(): Pair<Int, String>? {
-        val auto = HelperConfig.detect()
-        val port = settings.budgetPort ?: auto?.port ?: HelperConfig.DEFAULT_PORT
-        val token = settings.budgetToken.ifBlank { auto?.token.orEmpty() }
-        return if (token.isBlank()) null else port to token
-    }
 
     private fun loadBudgetCache() {
         runCatching {
@@ -165,15 +171,20 @@ class AppState(val dir: DataDir, autoPollBudget: Boolean = true) {
         budgetPoller.scheduleWithFixedDelay({ pollBudget() }, 0, 30, TimeUnit.SECONDS)
     }
 
-    /** Fetches /state once; safe to call from any thread. */
+    /** Reads the workbook once, in this process; safe to call from any thread. */
     private fun pollBudget() {
-        val ep = budgetEndpoint()
-        if (ep == null) {
-            budgetFetch = BudgetFetch.NotConfigured
-            return
+        val svc = budgetService
+        val result: BudgetFetch = try {
+            if (!java.nio.file.Files.exists(svc.workbook)) {
+                BudgetFetch.Error("Budget workbook not found at " + svc.workbook + ". Choose it in Settings.")
+            } else {
+                BudgetFetch.Ok(BudgetState.fromHelper(svc.book.readState()))
+            }
+        } catch (e: com.bido.budgetsync.helper.BusyException) {
+            BudgetFetch.Busy
+        } catch (e: Exception) {
+            BudgetFetch.Error(e.message ?: e.javaClass.simpleName)
         }
-        val result = runCatching { BudgetClient.fetch("127.0.0.1", ep.first, ep.second) }
-            .getOrElse { BudgetFetch.Error(it.message ?: it.javaClass.simpleName) }
         if (result is BudgetFetch.Ok) {
             runCatching { writeAtomic(dir.budgetCacheFile, result.state.toJson().toString()) }
             budgetState = result.state
@@ -187,8 +198,10 @@ class AppState(val dir: DataDir, autoPollBudget: Boolean = true) {
         budgetPoller.execute { pollBudget() }
     }
 
-    fun setBudgetOverride(port: Int?, token: String) {
-        settings = settings.copy(budgetPort = port, budgetToken = token.trim()).also { it.save(dir) }
+    fun setWorkbookPath(path: String) {
+        if (path == settings.workbookPath) return
+        settings = settings.copy(workbookPath = path).also { it.save(dir) }
+        budgetService = BudgetService(java.nio.file.Paths.get(path), budgetDataDir)
         refreshBudget()
     }
 

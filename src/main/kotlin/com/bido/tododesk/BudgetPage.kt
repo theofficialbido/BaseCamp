@@ -70,7 +70,7 @@ internal fun BudgetStatusBanner(app: AppState, nav: Nav) {
     val last = app.budgetLastOk
     val title = when {
         app.budgetState != null -> "Showing saved data"
-        f == Freshness.WAITING -> "Waiting for the BudgetSync helper"
+        f == Freshness.WAITING -> "Waiting for the budget workbook"
         else -> "Not connected"
     }
     Banner(
@@ -98,7 +98,7 @@ private fun BudgetOverview(app: AppState, nav: Nav) {
             if (a == null) {
                 EmptyState(
                     "No budget data yet",
-                    "Start the BudgetSync helper on this PC (start-helper.cmd). The numbers appear here by themselves.",
+                    "The budget workbook could not be read yet. Check its path in Settings; the numbers appear here by themselves.",
                     "Try again",
                 ) { app.refreshBudget() }
                 return@Column

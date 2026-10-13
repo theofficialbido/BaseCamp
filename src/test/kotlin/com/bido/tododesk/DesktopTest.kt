@@ -94,7 +94,7 @@ class DesktopTest {
             val body = SyncJson.encode(snapshot(listOf(act(1, 0, 60, false)))).toByteArray()
 
             fun post(code: String?): Int {
-                val c = URL("http://127.0.0.1:$port/api/sync").openConnection() as HttpURLConnection
+                val c = URL("http://127.0.0.1:$port/api/todo/sync").openConnection() as HttpURLConnection
                 c.requestMethod = "POST"
                 c.doOutput = true
                 if (code != null) c.setRequestProperty("Authorization", "Bearer $code")
@@ -108,7 +108,7 @@ class DesktopTest {
             assertEquals(1, received.size)
             assertEquals("Pixel", received[0].device)
 
-            val bad = URL("http://127.0.0.1:$port/api/sync").openConnection() as HttpURLConnection
+            val bad = URL("http://127.0.0.1:$port/api/todo/sync").openConnection() as HttpURLConnection
             bad.requestMethod = "POST"
             bad.doOutput = true
             bad.setRequestProperty("Authorization", "Bearer SECRET12")

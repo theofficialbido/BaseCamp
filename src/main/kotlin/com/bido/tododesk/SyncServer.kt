@@ -1,26 +1,36 @@
 package com.bido.tododesk
 
+import com.bido.budgetsync.helper.BusyException
+import com.bido.budgetsync.helper.ConflictException
+import com.bido.budgetsync.helper.FullException
 import com.bido.todo.sync.SyncJson
 import com.bido.todo.sync.SyncSnapshot
+import com.fasterxml.jackson.core.JsonProcessingException
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
+import org.json.JSONException
 import java.net.Inet4Address
+import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.NetworkInterface
 import java.security.MessageDigest
+import java.time.format.DateTimeParseException
 import java.util.concurrent.Executors
 
 /**
- * Receives snapshots from the phone over the local network.
+ * The single helper both phone apps talk to, on one port with one pairing code.
  *
- * - Every request needs the pairing code as a bearer token.
- * - Only private/loopback addresses are served; the app is never meant to be reachable from the internet.
- * - Bodies are limited to 16 MB.
+ * - POST /api/todo/sync: the ToDo app's snapshot.
+ * - /api/budget/...: everything the Budget app uses (snapshot sync, state, entries, plans, updates).
+ * - Every request needs the code as `Authorization: Bearer <code>` or `X-Token: <code>`.
+ * - Only private, loopback, link-local and Tailscale addresses are served; bodies are limited to 16 MB.
  */
 class SyncServer(
     private val port: Int,
     private val token: () -> String,
+    private val budget: (() -> BudgetService)? = null,
+    private val onBudgetChanged: () -> Unit = {},
     private val onSnapshot: (SyncSnapshot) -> Unit,
 ) {
     private var server: HttpServer? = null
@@ -32,13 +42,13 @@ class SyncServer(
         if (server != null) return
         val s = HttpServer.create(InetSocketAddress(port), 0)
         s.createContext("/api/ping") { ex -> handle(ex) { reply(ex, 200, """{"ok":true,"app":"ToDoDesk"}""") } }
-        s.createContext("/api/sync") { ex ->
+        s.createContext("/api/todo/sync") { ex ->
             handle(ex) {
                 if (ex.requestMethod != "POST") {
                     reply(ex, 405, """{"ok":false,"error":"POST only"}""")
                     return@handle
                 }
-                val body = readBody(ex) ?: run {
+                val body = readLimited(ex) ?: run {
                     reply(ex, 413, """{"ok":false,"error":"too large"}""")
                     return@handle
                 }
@@ -52,6 +62,7 @@ class SyncServer(
                 reply(ex, 200, """{"ok":true,"tasks":${snapshot.tasks.size}}""")
             }
         }
+        budget?.let { svc -> BudgetRoutes.register(s, "/api/budget", svc, ::handle, onBudgetChanged) }
         s.executor = Executors.newFixedThreadPool(4) { r -> Thread(r, "sync-http").apply { isDaemon = true } }
         s.start()
         server = s
@@ -69,45 +80,55 @@ class SyncServer(
                 return
             }
             val sent = ex.requestHeaders.getFirst("Authorization").orEmpty().removePrefix("Bearer ").trim()
-            if (!MessageDigest.isEqual(sent.toByteArray(), token().toByteArray())) {
+                .ifBlank { ex.requestHeaders.getFirst("X-Token").orEmpty() }
+            if (!MessageDigest.isEqual(normalize(sent).toByteArray(), normalize(token()).toByteArray())) {
                 Thread.sleep(300) // slows down guessing
                 reply(ex, 401, """{"ok":false,"error":"bad code"}""")
                 return
             }
             block()
+        } catch (e: BusyException) {
+            err(ex, 503, "busy", e.message)
+        } catch (e: ConflictException) {
+            err(ex, 409, "conflict", e.message)
+        } catch (e: FullException) {
+            err(ex, 507, "full", e.message)
+        } catch (e: IllegalArgumentException) {
+            err(ex, 400, "bad request", e.message)
+        } catch (e: DateTimeParseException) {
+            err(ex, 400, "bad request", "date must be yyyy-MM-dd")
+        } catch (e: JsonProcessingException) {
+            err(ex, 400, "bad request", "invalid JSON")
+        } catch (e: JSONException) {
+            err(ex, 400, "bad request", "invalid JSON")
         } catch (e: Exception) {
-            runCatching { reply(ex, 500, """{"ok":false,"error":"server error"}""") }
+            System.err.println("Unexpected error: $e")
+            err(ex, 500, "server error", e.message)
         } finally {
             ex.close()
         }
     }
 
-    private fun readBody(ex: HttpExchange): ByteArray? {
-        val limit = 16 * 1024 * 1024
-        val declared = ex.requestHeaders.getFirst("Content-Length")?.toLongOrNull()
-        if (declared != null && declared > limit) return null
-        val out = java.io.ByteArrayOutputStream()
-        val buf = ByteArray(64 * 1024)
-        ex.requestBody.use { input ->
-            while (true) {
-                val n = input.read(buf)
-                if (n < 0) break
-                out.write(buf, 0, n)
-                if (out.size() > limit) return null
-            }
-        }
-        return out.toByteArray()
+    private fun err(ex: HttpExchange, code: Int, error: String, detail: String?) {
+        val d = (detail ?: "").replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ")
+        runCatching { reply(ex, code, """{"ok":false,"error":"$error","detail":"$d"}""") }
     }
 
-    private fun reply(ex: HttpExchange, status: Int, json: String) {
-        val bytes = json.toByteArray(Charsets.UTF_8)
-        ex.responseHeaders.add("Content-Type", "application/json; charset=utf-8")
-        ex.sendResponseHeaders(status, bytes.size.toLong())
-        ex.responseBody.use { it.write(bytes) }
-    }
+    private fun reply(ex: HttpExchange, status: Int, json: String) = rawReply(ex, status, json)
 
     companion object {
-        fun isLocal(a: InetAddress): Boolean = a.isLoopbackAddress || a.isSiteLocalAddress || a.isLinkLocalAddress
+        fun normalize(code: String) = code.uppercase().filter { it.isLetterOrDigit() }
+
+        /** Loopback, private, link-local, IPv6 unique-local, and 100.64/10 (Tailscale). */
+        fun isLocal(a: InetAddress): Boolean {
+            if (a.isLoopbackAddress || a.isSiteLocalAddress || a.isLinkLocalAddress) return true
+            if (a is Inet4Address) {
+                val b = a.address
+                return (b[0].toInt() and 0xFF) == 100 && (b[1].toInt() and 0xC0) == 64
+            }
+            if (a is Inet6Address) return (a.address[0].toInt() and 0xFE) == 0xFC
+            return false
+        }
 
         /** Private IPv4 addresses of this PC, the ones the phone can type in. */
         fun localAddresses(): List<String> = runCatching {

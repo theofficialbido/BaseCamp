@@ -3,7 +3,7 @@ package com.bido.tododesk.budget
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Desktop copies of the BudgetSync helper's `/state` types (helper/.../BudgetWorkbook.kt). Read-only. */
+/** The budget numbers as the dashboard pages use them; filled from the in-process workbook reader or the disk cache. */
 data class LogRow(val row: Int, val date: String?, val category: String, val description: String, val amount: Double?)
 data class IncomeRow(val row: Int, val date: String?, val source: String, val amount: Double?)
 data class TrackerRow(val category: String, val planned: Double, val actual: Double, val percent: Double, val status: String)

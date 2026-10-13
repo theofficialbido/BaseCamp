@@ -43,12 +43,13 @@ data class AppSettings(
     val port: Int,
     val memoryDir: String,
     val theme: ThemeChoice,
-    /** Overrides for the BudgetSync helper; null or blank means use what the helper's own config.json says. */
-    val budgetPort: Int? = null,
-    val budgetToken: String = "",
+    /** The Budget.xlsx the budget half of the helper reads and writes. */
+    val workbookPath: String = BudgetService.defaultWorkbook(),
 ) {
     companion object {
-        const val DEFAULT_PORT = 8766
+        const val DEFAULT_PORT = 8765
+        /** The port ToDoDesk used before the budget helper moved in; saved settings are moved to the new port. */
+        private const val LEGACY_PORT = 8766
         private const val ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 
         fun newToken(): String {
@@ -64,11 +65,11 @@ data class AppSettings(
             val o = runCatching { JSONObject(dir.settingsFile.readText().trimStart('﻿')) }.getOrNull()
             val settings = AppSettings(
                 token = o?.optString("token").orEmpty().ifBlank { newToken() },
-                port = o?.optInt("port", DEFAULT_PORT)?.takeIf { it == 0 || it in 1024..65535 } ?: DEFAULT_PORT,
+                port = (o?.optInt("port", DEFAULT_PORT)?.takeIf { it == 0 || it in 1024..65535 } ?: DEFAULT_PORT)
+                    .let { if (it == LEGACY_PORT) DEFAULT_PORT else it },
                 memoryDir = o?.optString("memoryDir").orEmpty().ifBlank { defaultMemoryDir() },
                 theme = runCatching { ThemeChoice.valueOf(o?.optString("theme").orEmpty()) }.getOrDefault(ThemeChoice.SYSTEM),
-                budgetPort = o?.optInt("budgetPort", 0)?.takeIf { it in 1024..65535 },
-                budgetToken = o?.optString("budgetToken").orEmpty(),
+                workbookPath = o?.optString("workbookPath").orEmpty().ifBlank { BudgetService.defaultWorkbook() },
             )
             if (o == null || !o.has("token")) settings.save(dir)
             return settings
@@ -77,7 +78,7 @@ data class AppSettings(
 
     fun save(dir: DataDir) {
         val o = JSONObject().put("token", token).put("port", port).put("memoryDir", memoryDir).put("theme", theme.name)
-            .put("budgetPort", budgetPort ?: 0).put("budgetToken", budgetToken)
+            .put("workbookPath", workbookPath)
         writeAtomic(dir.settingsFile, o.toString(2))
     }
 }

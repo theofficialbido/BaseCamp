@@ -9,7 +9,7 @@ Phone (ToDo)  --Wi-Fi, one way-->  ToDoDesk (Windows)  -->  Claude memory folder
 ## What it does
 
 - **Home:** a welcome screen with a card per project (ToDo and Budget), today at a glance, and a merged "Needs attention" list. Each card opens that project's page.
-- **Budget (BudgetSync):** Overview (left to spend, planned against actual, spending line with projection), Spending (6-month comparison, category share, weekday average, month-end decisions) and Transactions (searchable, read-only). Numbers come from the BudgetSync helper's `/state` on this PC; the port and token are read from `%LOCALAPPDATA%\BudgetSync\config.json`, with overrides in Settings. When the helper is off, the last data is shown with a banner.
+- **Budget (BudgetSync):** Overview (left to spend, planned against actual, spending line with projection), Spending (6-month comparison, category share, weekday average, month-end decisions) and Transactions (searchable, read-only). The numbers are read straight from Budget.xlsx by this app, which is also the helper the Budget phone app syncs to (one port, one code for both phone apps). If the workbook is open in Excel or missing, the last data is shown with a banner.
 - **Shortcuts:** Ctrl+1 to Ctrl+4 switch pages, F5 refreshes the budget data.
 - **Progress dashboard:** on track / slightly behind / behind, hours done against planned, days to the exam, this week, every phase and milestone, overdue and next-up work. When you are behind it says how many weeks to shift on the phone and what the exam date becomes.
 - **Weekly review:** a Thursday form (hours actually done, energy, what went well, blockers, what you learned, links, next focus), saved per week.
@@ -19,7 +19,7 @@ Phone (ToDo)  --Wi-Fi, one way-->  ToDoDesk (Windows)  -->  Claude memory folder
 
 ## Pair the phone
 
-1. Start ToDoDesk and open **Settings**: it shows this PC's address, a port (default 8766) and an 8-character pairing code.
+1. Start ToDoDesk and open **Settings**: it shows this PC's address, a port (default 8765) and an 8-character pairing code. **One address, port and code serve both phone apps**: ToDo (Plan screen, Laptop sync) and Budget Tracker (Settings). The ToDo app posts to `/api/todo/sync`, the Budget app to `/api/budget/...`; the old standalone BudgetSync helper is retired.
 2. On the phone: Plan screen, **Laptop sync**, enter them and switch it on.
 3. The phone pushes a few seconds after anything changes, every 30 minutes in the background, and on **Save and sync now**.
 

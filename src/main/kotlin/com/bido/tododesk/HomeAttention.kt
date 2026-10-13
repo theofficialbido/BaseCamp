@@ -48,10 +48,8 @@ fun attentionItems(app: AppState, limit: Int = 5): List<Attention> {
         }
     }
     when (val f = app.budgetFetch) {
-        BudgetFetch.Offline, BudgetFetch.BadToken, BudgetFetch.Busy, is BudgetFetch.Error ->
+        BudgetFetch.Busy, is BudgetFetch.Error ->
             out += Attention(budgetFetchMessage(f), Bad, Page.BUDGET, 0)
-        BudgetFetch.NotConfigured ->
-            if (b == null) out += Attention(budgetFetchMessage(f), Warn, Page.SETTINGS)
         else -> Unit
     }
 

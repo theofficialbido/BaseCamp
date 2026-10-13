@@ -29,7 +29,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.bido.tododesk.budget.HelperConfig
 import java.awt.Desktop
 import javax.swing.JFileChooser
 
@@ -53,9 +52,9 @@ fun SettingsScreen(app: AppState) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Panel(Modifier.fillMaxWidth()) {
-                SectionTitle("ToDo phone connection")
+                SectionTitle("Phone connection (ToDo and Budget apps)")
                 Subtle(
-                    "In the phone app open the Plan screen, Laptop sync, and enter the address, port and code below. " +
+                    "Enter the same address, port and code in both phone apps: ToDo (Plan screen, Laptop sync) and Budget Tracker (Settings). " +
                         "Both devices must be on the same Wi-Fi.",
                 )
                 Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
@@ -109,36 +108,18 @@ fun SettingsScreen(app: AppState) {
             }
 
             Panel(Modifier.fillMaxWidth()) {
-                SectionTitle("BudgetSync connection")
+                SectionTitle("Budget workbook")
                 Subtle(
-                    "The dashboard reads Budget numbers from the BudgetSync helper running on this PC. " +
-                        "It finds the helper's port and pairing token automatically; override them only if that fails.",
+                    "The Budget.xlsx that the Budget phone app writes into through this app. " +
+                        "Close it in Excel when syncing, or the sync waits until it is free.",
                 )
-                val auto = remember { HelperConfig.detect() }
-                val tokenShown = auto?.token?.let { if (it.length > 4) it.take(2) + "****" + it.takeLast(2) else "****" }
                 Text(
-                    if (auto == null) "Helper config not found at " + HelperConfig.configFile().path
-                    else "Detected: port " + auto.port + ", token " + tokenShown,
+                    app.settings.workbookPath,
                     fontFamily = FontFamily.Monospace, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp),
                 )
-                var bPort by remember(app.settings.budgetPort) { mutableStateOf(app.settings.budgetPort?.toString().orEmpty()) }
-                var bToken by remember(app.settings.budgetToken) { mutableStateOf(app.settings.budgetToken) }
-                Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        value = bPort, onValueChange = { bPort = it.filter(Char::isDigit).take(5) },
-                        label = { Text("Port override") }, singleLine = true, modifier = Modifier.padding(end = 4.dp),
-                    )
-                    OutlinedTextField(
-                        value = bToken, onValueChange = { bToken = it },
-                        label = { Text("Token override") }, singleLine = true,
-                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
-                    )
-                }
                 Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Button(onClick = {
-                        app.setBudgetOverride(bPort.toIntOrNull()?.takeIf { it in 1024..65535 }, bToken)
-                    }) { Text("Save and test") }
-                    OutlinedButton(onClick = { app.refreshBudget() }) { Text("Test connection") }
+                    OutlinedButton(onClick = { chooseWorkbook(app.settings.workbookPath)?.let(app::setWorkbookPath) }) { Text("Choose file") }
+                    OutlinedButton(onClick = { app.refreshBudget() }) { Text("Read now") }
                 }
                 Text(
                     budgetFetchMessage(app.budgetFetch),
@@ -146,6 +127,7 @@ fun SettingsScreen(app: AppState) {
                     fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp),
                 )
             }
+
 
             Panel(Modifier.fillMaxWidth()) {
                 SectionTitle("Claude memory folder")
@@ -215,6 +197,15 @@ private fun chooseFolder(current: String): String? {
     val chooser = JFileChooser(current).apply {
         fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
         dialogTitle = "Choose the Claude memory folder"
+    }
+    return if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) chooser.selectedFile.path else null
+}
+
+private fun chooseWorkbook(current: String): String? {
+    val chooser = JFileChooser(java.io.File(current).parentFile ?: java.io.File(".")).apply {
+        fileSelectionMode = JFileChooser.FILES_ONLY
+        dialogTitle = "Choose Budget.xlsx"
+        fileFilter = javax.swing.filechooser.FileNameExtensionFilter("Excel workbook (*.xlsx)", "xlsx")
     }
     return if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) chooser.selectedFile.path else null
 }

@@ -13,9 +13,14 @@ dependencies {
     implementation(compose.material3)
     implementation(compose.materialIconsExtended)
     implementation(libs.json)
+    implementation(libs.poi.ooxml)
+    implementation(libs.jackson)
+    implementation(libs.jmdns)
+    implementation(libs.slf4j.nop)
     implementation(libs.coroutines.swing)
 
     testImplementation(libs.junit)
+    testImplementation(libs.kotlin.test)
 }
 
 compose.desktop {
@@ -27,7 +32,7 @@ compose.desktop {
             packageVersion = "1.0.0"
             description = "Progress tracker for the ToDo phone app"
             // The packaged runtime is trimmed; the sync server needs the JDK's built-in HTTP server module.
-            modules("jdk.httpserver")
+            modules("jdk.httpserver", "java.xml", "java.naming", "java.sql", "java.desktop", "java.logging", "jdk.unsupported")
             windows {
                 menuGroup = "ToDo"
                 shortcut = true

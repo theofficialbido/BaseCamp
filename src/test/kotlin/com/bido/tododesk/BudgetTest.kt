@@ -1,11 +1,7 @@
 package com.bido.tododesk
 
 import com.bido.tododesk.budget.BudgetCalc
-import com.bido.tododesk.budget.BudgetClient
-import com.bido.tododesk.budget.BudgetFetch
 import com.bido.tododesk.budget.BudgetState
-import com.bido.tododesk.budget.HelperConfig
-import com.sun.net.httpserver.HttpServer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -13,7 +9,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.net.InetSocketAddress
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -82,43 +77,24 @@ class BudgetTest {
         assertNotNull(BudgetCalc.forecast(s, e, LocalDate.of(2026, 10, 10), c).projectedTotal)
     }
 
-    private fun server(code: Int, body: String): HttpServer {
-        val srv = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-        srv.createContext("/state") { ex ->
-            val ok = ex.requestHeaders.getFirst("X-Token") == "ABCD"
-            val status = if (ok) code else 401
-            val bytes = (if (ok) body else "{}").toByteArray()
-            ex.sendResponseHeaders(status, bytes.size.toLong())
-            ex.responseBody.use { it.write(bytes) }
-        }
-        srv.start()
-        return srv
-    }
-
     @Test
-    fun clientMapsHelperAnswers() {
-        val ok = server(200, sample)
-        val busy = server(503, "{}")
-        try {
-            val r = BudgetClient.fetch("127.0.0.1", ok.address.port, "ABCD")
-            assertTrue(r is BudgetFetch.Ok)
-            assertEquals(BudgetFetch.BadToken, BudgetClient.fetch("127.0.0.1", ok.address.port, "WRONG"))
-            assertEquals(BudgetFetch.Busy, BudgetClient.fetch("127.0.0.1", busy.address.port, "ABCD"))
-        } finally {
-            ok.stop(0)
-            busy.stop(0)
-        }
-        val closed = java.net.ServerSocket(0).use { it.localPort }
-        assertEquals(BudgetFetch.Offline, BudgetClient.fetch("127.0.0.1", closed, "ABCD"))
-    }
-
-    @Test
-    fun detectsHelperConfigIncludingBom() {
-        val f = tmp.newFile("config.json")
-        f.writeText("﻿" + """{"token":"AAAA-BBBB-CCCC","port":9001}""")
-        assertEquals(HelperConfig(9001, "AAAA-BBBB-CCCC"), HelperConfig.detect(f))
-        f.writeText("""{"token":"X"}""")
-        assertEquals(HelperConfig.DEFAULT_PORT, HelperConfig.detect(f)!!.port)
-        assertNull(HelperConfig.detect(tmp.root.resolve("missing.json")))
+    fun mapsHelperStateForTheDashboard() {
+        val parsed = BudgetState.parse(sample)
+        val helper = com.bido.budgetsync.helper.State(
+            month = "2026-10", categories = listOf("Breakfast"),
+            log = listOf(com.bido.budgetsync.helper.LogRow(2, "2026-10-02", "Breakfast", "Cafe", 150.0)),
+            incomeLog = listOf(com.bido.budgetsync.helper.IncomeRow(2, "2026-10-01", "Job", 2000.0)),
+            tracker = listOf(com.bido.budgetsync.helper.TrackerRow("Breakfast", 300.0, 150.0, 0.5, "OK")),
+            total = com.bido.budgetsync.helper.TrackerRow("Total", 300.0, 150.0, 0.5, "OK"),
+            income = 2000.0, plannedIncome = 2000.0, leftAfterActual = 1850.0, incomeReceived = 2000.0,
+            extras = emptyList(), watchAt = 0.8, overAt = 1.0,
+            closings = listOf(com.bido.budgetsync.helper.ClosingRow("2026-09", true, 300.0, 100.0)),
+        )
+        val s = BudgetState.fromHelper(helper)
+        assertEquals("Cafe", s.log.single().description)
+        assertEquals(2000.0, s.incomeLog.single().amount ?: 0.0, 0.0)
+        assertEquals(1850.0, s.leftAfterActual, 0.0)
+        assertTrue(s.closings.single().reset)
+        assertEquals(parsed.tracker.first().category, s.tracker.single().category)
     }
 }

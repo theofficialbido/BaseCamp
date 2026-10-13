@@ -57,20 +57,16 @@ fun phoneFreshness(lastSync: Long?, now: Long = System.currentTimeMillis()): Fre
 fun budgetFreshness(fetch: BudgetFetch?, lastOk: Long?, now: Long = System.currentTimeMillis()): Freshness = when {
     fetch is BudgetFetch.Ok -> Freshness.LIVE
     fetch == null -> if (lastOk != null) Freshness.STALE else Freshness.WAITING
-    fetch is BudgetFetch.NotConfigured && lastOk == null -> Freshness.WAITING
     lastOk != null && now - lastOk < STALE_AFTER_MS && fetch is BudgetFetch.Busy -> Freshness.STALE
     else -> Freshness.OFFLINE
 }
 
 /** One line saying what the freshness means, for chips and banners. */
 fun budgetFetchMessage(fetch: BudgetFetch?): String = when (fetch) {
-    null -> "Connecting to the BudgetSync helper..."
-    is BudgetFetch.Ok -> "Connected to the BudgetSync helper."
-    BudgetFetch.Offline -> "The BudgetSync helper is not running. Start it with start-helper.cmd."
-    BudgetFetch.NotConfigured -> "No BudgetSync pairing token found. Start the helper once, or enter the token in Settings."
-    BudgetFetch.BadToken -> "The helper rejected the pairing token. Check it in Settings."
-    BudgetFetch.Busy -> "Budget.xlsx is open in Excel, so the helper cannot read it. Close Excel to refresh."
-    is BudgetFetch.Error -> "The helper reported a problem: ${fetch.message}"
+    null -> "Reading the budget workbook..."
+    is BudgetFetch.Ok -> "Budget workbook read."
+    BudgetFetch.Busy -> "Budget.xlsx is open in Excel, so it cannot be read right now. Close Excel to refresh."
+    is BudgetFetch.Error -> "Could not read the workbook: ${fetch.message}"
 }
 
 /** A small white pill for gradient headers: "ToDo - Live - 2 min ago". */

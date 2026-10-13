@@ -36,7 +36,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle as DayStyle
 import java.util.Locale
 
-private val NoData = "Start the BudgetSync helper on this PC (start-helper.cmd). The numbers appear here by themselves."
+private val NoData = "The budget workbook could not be read yet. Check its path in Settings; the numbers appear here by themselves."
 
 @Composable
 internal fun BudgetSpending(app: AppState, nav: Nav) {

@@ -38,7 +38,7 @@ fun HomeKpis(app: AppState, nav: Nav) {
         StatTile(
             "Left to spend", b?.let { money(it.forecast.leftToSpend) } ?: "-",
             tile(Modifier.weight(1f)) { nav.go(Page.BUDGET, 0) },
-            hint = b?.let { it.forecast.daysLeft.toString() + " days left" } ?: "helper offline",
+            hint = b?.let { it.forecast.daysLeft.toString() + " days left" } ?: "no budget data",
             tone = if (b != null && b.forecast.leftToSpend < 0) Bad else null,
         )
         StatTile(
