@@ -8,10 +8,13 @@ Phone (ToDo)  --Wi-Fi, one way-->  ToDoDesk (Windows)  -->  Claude memory folder
 
 ## What it does
 
+- **Home:** a welcome screen with a card per project (ToDo and Budget), today at a glance, and a merged "Needs attention" list. Each card opens that project's page.
+- **Budget (BudgetSync):** Overview (left to spend, planned against actual, spending line with projection), Spending (6-month comparison, category share, weekday average, month-end decisions) and Transactions (searchable, read-only). Numbers come from the BudgetSync helper's `/state` on this PC; the port and token are read from `%LOCALAPPDATA%\BudgetSync\config.json`, with overrides in Settings. When the helper is off, the last data is shown with a banner.
+- **Shortcuts:** Ctrl+1 to Ctrl+4 switch pages, F5 refreshes the budget data.
 - **Progress dashboard:** on track / slightly behind / behind, hours done against planned, days to the exam, this week, every phase and milestone, overdue and next-up work. When you are behind it says how many weeks to shift on the phone and what the exam date becomes.
 - **Weekly review:** a Thursday form (hours actually done, energy, what went well, blockers, what you learned, links, next focus), saved per week.
 - **Portfolio tracker:** write-ups, projects, labs and certificates with status and links, seeded from the plan's "proof of work".
-- **Charts and history:** planned against done hours per week, the running total, overdue work over time.
+- **Charts (ToDo > Overview):** planned against done hours per week, the running total, overdue work over time, tasks completed per day, hours by kind.
 - **Claude memory folder:** after every sync, review and portfolio change the app rewrites a folder of Markdown, JSON and CSV (`CLAUDE.md`, `progress.md`, `plan.md`, `reviews.md`, `portfolio.md`, `history.csv`) that Claude can read in later projects. Nothing is uploaded; you decide when Claude sees it. Settings has a button that copies a ready-made starter prompt.
 
 ## Pair the phone

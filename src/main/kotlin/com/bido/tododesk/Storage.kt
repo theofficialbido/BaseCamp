@@ -24,6 +24,7 @@ class DataDir(val root: File) {
     val historyFile = File(root, "history.json")
     val portfolioFile = File(root, "portfolio.json")
     val settingsFile = File(root, "settings.json")
+    val budgetCacheFile = File(root, "budget_cache.json")
     val reviewsDir = File(root, "reviews")
 
     companion object {
@@ -42,6 +43,9 @@ data class AppSettings(
     val port: Int,
     val memoryDir: String,
     val theme: ThemeChoice,
+    /** Overrides for the BudgetSync helper; null or blank means use what the helper's own config.json says. */
+    val budgetPort: Int? = null,
+    val budgetToken: String = "",
 ) {
     companion object {
         const val DEFAULT_PORT = 8766
@@ -63,6 +67,8 @@ data class AppSettings(
                 port = o?.optInt("port", DEFAULT_PORT)?.takeIf { it == 0 || it in 1024..65535 } ?: DEFAULT_PORT,
                 memoryDir = o?.optString("memoryDir").orEmpty().ifBlank { defaultMemoryDir() },
                 theme = runCatching { ThemeChoice.valueOf(o?.optString("theme").orEmpty()) }.getOrDefault(ThemeChoice.SYSTEM),
+                budgetPort = o?.optInt("budgetPort", 0)?.takeIf { it in 1024..65535 },
+                budgetToken = o?.optString("budgetToken").orEmpty(),
             )
             if (o == null || !o.has("token")) settings.save(dir)
             return settings
@@ -71,6 +77,7 @@ data class AppSettings(
 
     fun save(dir: DataDir) {
         val o = JSONObject().put("token", token).put("port", port).put("memoryDir", memoryDir).put("theme", theme.name)
+            .put("budgetPort", budgetPort ?: 0).put("budgetToken", budgetToken)
         writeAtomic(dir.settingsFile, o.toString(2))
     }
 }

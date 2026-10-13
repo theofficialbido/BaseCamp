@@ -59,7 +59,10 @@ fun DashboardScreen(app: AppState, onOpenSettings: () -> Unit) {
                             fontSize = 14.sp,
                         )
                     }
-                    StatusPill(a.status)
+                    Column(horizontalAlignment = Alignment.End) {
+                        StatusPill(a.status)
+                        SourceChip("Phone", phoneFreshness(last), last?.let { ago(it) }, Modifier.padding(top = 8.dp))
+                    }
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     HeaderStat("Hours done", "${a.doneMinutes / 60} / ${a.plannedMinutes / 60}", Modifier.weight(1f))
@@ -115,6 +118,7 @@ fun DashboardScreen(app: AppState, onOpenSettings: () -> Unit) {
                     if (a.nextUp.isNotEmpty()) TaskListPanel("Next up", a.nextUp, a.nextUp.size, false)
                 }
             }
+            ChartsSection(app)
         }
     }
 }

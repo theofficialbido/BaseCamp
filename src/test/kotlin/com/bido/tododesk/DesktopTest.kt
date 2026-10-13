@@ -124,7 +124,7 @@ class DesktopTest {
         val dir = DataDir(tmp.newFolder("data"))
         val memory = tmp.newFolder("memory")
         File_settings(dir, memory.path)
-        val app = AppState(dir)
+        val app = AppState(dir, autoPollBudget = false)
         try {
             val s = snapshot(listOf(act(1, -1, 60, true), act(2, 1, 120, false)))
             app.receive(s)
@@ -149,7 +149,7 @@ class DesktopTest {
             assertEquals(1, ReviewStore.load(dir).size)
 
             // A second app instance reads everything back from disk.
-            val again = AppState(dir)
+            val again = AppState(dir, autoPollBudget = false)
             assertEquals(2, again.snapshot!!.tasks.size)
             assertFalse(again.portfolio.isEmpty())
             again.shutdown()

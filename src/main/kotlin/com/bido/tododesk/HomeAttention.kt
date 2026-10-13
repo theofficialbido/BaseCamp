@@ -1,0 +1,60 @@
+package com.bido.tododesk
+
+import androidx.compose.ui.graphics.Color
+import com.bido.tododesk.budget.BudgetFetch
+import com.bido.tododesk.budget.money
+
+/** One line in the Home needs-attention list, with where tapping it should go. */
+data class Attention(val text: String, val tone: Color, val page: Page, val tab: Int? = null)
+
+private const val PHONE_STALE_MS = 24L * 60 * 60 * 1000
+
+/** Merges what needs a look from both projects, worst first, at most limit lines. */
+fun attentionItems(app: AppState, limit: Int = 5): List<Attention> {
+    val out = ArrayList<Attention>()
+    val a = app.analysis
+    val snap = app.snapshot
+
+    val last = app.lastSyncMillis
+    if (snap != null && last != null && System.currentTimeMillis() - last > PHONE_STALE_MS) {
+        out += Attention("Phone data is " + ago(last) + ". Open the ToDo app on the same Wi-Fi.", Warn, Page.SETTINGS)
+    }
+    if (a.overdueTasks.isNotEmpty()) {
+        val n = a.overdueTasks.size
+        out += Attention(
+            n.toString() + " overdue task" + (if (n == 1) "" else "s") + ", " + formatMinutes(a.overdueMinutes) + " of work",
+            a.status.color(), Page.TASKS, 0,
+        )
+    }
+    a.milestones.filter { !it.done && it.dueDay < a.today }.forEach {
+        out += Attention("Milestone " + it.id + " was due " + fmtShort(it.dueDay), Bad, Page.TASKS, 0)
+    }
+
+    val b = app.budgetAnalysis
+    if (b != null) {
+        b.summary.categories.filter { it.status == "OVER" || it.status == "WATCH" }.forEach {
+            val pct = (it.percent * 100).toInt()
+            out += Attention(
+                it.name + (if (it.status == "OVER") " is over plan" else " is close to its plan") +
+                    " (" + pct + " pct of " + money(it.planned) + ")",
+                statusColor(it.status), Page.BUDGET, 0,
+            )
+        }
+        b.forecast.atRisk.forEach {
+            out += Attention(it.name + " is on pace to go over plan this month", Warn, Page.BUDGET, 0)
+        }
+        b.pending?.let {
+            out += Attention(monthTitle(it.month) + " needs a month-end decision on the phone", Warn, Page.BUDGET, 1)
+        }
+    }
+    when (val f = app.budgetFetch) {
+        BudgetFetch.Offline, BudgetFetch.BadToken, BudgetFetch.Busy, is BudgetFetch.Error ->
+            out += Attention(budgetFetchMessage(f), Bad, Page.BUDGET, 0)
+        BudgetFetch.NotConfigured ->
+            if (b == null) out += Attention(budgetFetchMessage(f), Warn, Page.SETTINGS)
+        else -> Unit
+    }
+
+    fun rank(c: Color) = if (c == Bad) 0 else if (c == Warn) 1 else 2
+    return out.sortedBy { rank(it.tone) }.take(limit)
+}

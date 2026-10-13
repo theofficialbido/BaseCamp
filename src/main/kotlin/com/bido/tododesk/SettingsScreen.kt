@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.bido.tododesk.budget.HelperConfig
 import java.awt.Desktop
 import javax.swing.JFileChooser
 
@@ -44,7 +45,7 @@ fun SettingsScreen(app: AppState) {
         GradientHeader {
             Column {
                 Text("Settings", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                Text("Phone connection, Claude memory and appearance.", color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp)
+                Text("Phone and BudgetSync connections, Claude memory and appearance.", color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp)
             }
         }
         Column(
@@ -52,7 +53,7 @@ fun SettingsScreen(app: AppState) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Panel(Modifier.fillMaxWidth()) {
-                SectionTitle("Phone connection")
+                SectionTitle("ToDo phone connection")
                 Subtle(
                     "In the phone app open the Plan screen, Laptop sync, and enter the address, port and code below. " +
                         "Both devices must be on the same Wi-Fi.",
@@ -104,6 +105,45 @@ fun SettingsScreen(app: AppState) {
                 Subtle(
                     "The first time, Windows may ask to allow this app on private networks. Choose private networks only.",
                     modifier = Modifier.padding(top = 4.dp), size = 12,
+                )
+            }
+
+            Panel(Modifier.fillMaxWidth()) {
+                SectionTitle("BudgetSync connection")
+                Subtle(
+                    "The dashboard reads Budget numbers from the BudgetSync helper running on this PC. " +
+                        "It finds the helper's port and pairing token automatically; override them only if that fails.",
+                )
+                val auto = remember { HelperConfig.detect() }
+                val tokenShown = auto?.token?.let { if (it.length > 4) it.take(2) + "****" + it.takeLast(2) else "****" }
+                Text(
+                    if (auto == null) "Helper config not found at " + HelperConfig.configFile().path
+                    else "Detected: port " + auto.port + ", token " + tokenShown,
+                    fontFamily = FontFamily.Monospace, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp),
+                )
+                var bPort by remember(app.settings.budgetPort) { mutableStateOf(app.settings.budgetPort?.toString().orEmpty()) }
+                var bToken by remember(app.settings.budgetToken) { mutableStateOf(app.settings.budgetToken) }
+                Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = bPort, onValueChange = { bPort = it.filter(Char::isDigit).take(5) },
+                        label = { Text("Port override") }, singleLine = true, modifier = Modifier.padding(end = 4.dp),
+                    )
+                    OutlinedTextField(
+                        value = bToken, onValueChange = { bToken = it },
+                        label = { Text("Token override") }, singleLine = true,
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    )
+                }
+                Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Button(onClick = {
+                        app.setBudgetOverride(bPort.toIntOrNull()?.takeIf { it in 1024..65535 }, bToken)
+                    }) { Text("Save and test") }
+                    OutlinedButton(onClick = { app.refreshBudget() }) { Text("Test connection") }
+                }
+                Text(
+                    budgetFetchMessage(app.budgetFetch),
+                    color = if (app.budgetFetch is com.bido.tododesk.budget.BudgetFetch.Ok) Good else MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp),
                 )
             }
 

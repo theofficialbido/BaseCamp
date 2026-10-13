@@ -92,12 +92,12 @@ class AppIconPainter : Painter() {
 }
 
 @Composable
-fun GradientHeader(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun GradientHeader(modifier: Modifier = Modifier, colors: List<Color> = listOf(Indigo, Teal), content: @Composable () -> Unit) {
     Box(
         modifier
             .fillMaxWidth()
             .background(
-                Brush.linearGradient(listOf(Indigo, Teal)),
+                Brush.linearGradient(colors),
                 RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp),
             )
             .padding(horizontal = 28.dp, vertical = 22.dp),

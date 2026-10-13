@@ -6,13 +6,20 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.bido.todo.sync.SyncJson
 import com.bido.todo.sync.SyncSnapshot
+import com.bido.tododesk.budget.BudgetAnalysis
+import com.bido.tododesk.budget.BudgetCalc
+import com.bido.tododesk.budget.BudgetClient
+import com.bido.tododesk.budget.BudgetFetch
+import com.bido.tododesk.budget.BudgetState
+import com.bido.tododesk.budget.HelperConfig
+import java.util.concurrent.TimeUnit
 import java.io.File
 import java.time.LocalDate
 import java.util.UUID
 import java.util.concurrent.Executors
 
 /** All of the app's state in one place; screens read it and call its functions. */
-class AppState(val dir: DataDir) {
+class AppState(val dir: DataDir, autoPollBudget: Boolean = true) {
     var settings by mutableStateOf(AppSettings.load(dir))
         private set
     var snapshot by mutableStateOf<SyncSnapshot?>(null)
@@ -37,6 +44,23 @@ class AppState(val dir: DataDir) {
 
     val analysis: Analysis by derivedStateOf { Analyzer.analyze(snapshot, today) }
 
+    // ---- BudgetSync (read from the helper's /state, cached on disk) ----
+    var budgetState by mutableStateOf<BudgetState?>(null)
+        private set
+    /** The outcome of the latest poll, or null before the first one finishes. */
+    var budgetFetch by mutableStateOf<BudgetFetch?>(null)
+        private set
+    /** When budgetState was last confirmed by the helper (epoch millis); for a cached state this is the file time. */
+    var budgetLastOk by mutableStateOf<Long?>(null)
+        private set
+    val budgetAnalysis: BudgetAnalysis? by derivedStateOf {
+        budgetState?.let { BudgetCalc.analyze(it, LocalDate.ofEpochDay(today)) }
+    }
+
+    private val budgetPoller = Executors.newSingleThreadScheduledExecutor { r ->
+        Thread(r, "tododesk-budget").apply { isDaemon = true }
+    }
+
     private val io = Executors.newSingleThreadExecutor { r -> Thread(r, "tododesk-io").apply { isDaemon = true } }
     private var server: SyncServer? = null
 
@@ -50,6 +74,8 @@ class AppState(val dir: DataDir) {
         history = HistoryStore.load(dir)
         reviews = ReviewStore.load(dir)
         portfolio = PortfolioStore.load(dir)
+        loadBudgetCache()
+        if (autoPollBudget) startBudgetPolling()
         startServer()
     }
 
@@ -72,6 +98,7 @@ class AppState(val dir: DataDir) {
 
     fun shutdown() {
         server?.stop()
+        budgetPoller.shutdownNow()
     }
 
     internal fun receive(s: SyncSnapshot) {
@@ -112,6 +139,57 @@ class AppState(val dir: DataDir) {
     fun setMemoryDir(path: String) {
         settings = settings.copy(memoryDir = path).also { it.save(dir) }
         refreshMemory()
+    }
+
+    // ---- budget polling -------------------------------------------------------------------------------------
+
+    /** Port and token to use: settings override the helper's own config.json; null when no token is known. */
+    fun budgetEndpoint(): Pair<Int, String>? {
+        val auto = HelperConfig.detect()
+        val port = settings.budgetPort ?: auto?.port ?: HelperConfig.DEFAULT_PORT
+        val token = settings.budgetToken.ifBlank { auto?.token.orEmpty() }
+        return if (token.isBlank()) null else port to token
+    }
+
+    private fun loadBudgetCache() {
+        runCatching {
+            val f = dir.budgetCacheFile
+            if (f.exists()) {
+                budgetState = BudgetState.parse(f.readText())
+                budgetLastOk = f.lastModified()
+            }
+        }
+    }
+
+    private fun startBudgetPolling() {
+        budgetPoller.scheduleWithFixedDelay({ pollBudget() }, 0, 30, TimeUnit.SECONDS)
+    }
+
+    /** Fetches /state once; safe to call from any thread. */
+    private fun pollBudget() {
+        val ep = budgetEndpoint()
+        if (ep == null) {
+            budgetFetch = BudgetFetch.NotConfigured
+            return
+        }
+        val result = runCatching { BudgetClient.fetch("127.0.0.1", ep.first, ep.second) }
+            .getOrElse { BudgetFetch.Error(it.message ?: it.javaClass.simpleName) }
+        if (result is BudgetFetch.Ok) {
+            runCatching { writeAtomic(dir.budgetCacheFile, result.state.toJson().toString()) }
+            budgetState = result.state
+            budgetLastOk = System.currentTimeMillis()
+        }
+        budgetFetch = result
+    }
+
+    /** Poll now instead of waiting for the next 30 s tick (the refresh button and F5). */
+    fun refreshBudget() {
+        budgetPoller.execute { pollBudget() }
+    }
+
+    fun setBudgetOverride(port: Int?, token: String) {
+        settings = settings.copy(budgetPort = port, budgetToken = token.trim()).also { it.save(dir) }
+        refreshBudget()
     }
 
     // ---- reviews and portfolio ------------------------------------------------------------------------------

@@ -29,72 +29,62 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 
+/** The charts block of the ToDo Overview: weekly hours, running total, overdue trend, daily completions, hours by kind. */
 @Composable
-fun ChartsScreen(app: AppState) {
+fun ChartsSection(app: AppState) {
     val a = app.analysis
-    ScreenColumn {
-        GradientHeader {
-            Column {
-                Text("Charts and history", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                Text(
-                    "Hours per week and the running total, planned against actually done.",
-                    color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp,
-                )
-            }
+    val tasks = app.snapshot?.tasks.orEmpty()
+    if (a.weeks.isEmpty()) {
+        EmptyState(
+            "No chart data yet",
+            "Charts appear once the phone has synced a study plan.",
+        )
+        return
+    }
+    SectionTitle("Charts")
+    Panel(Modifier.fillMaxWidth()) {
+        SectionTitle("Hours per week")
+        ChartLegend(listOf("Planned" to PlannedColor, "Done" to Teal))
+        WeeklyBars(a.weeks, a.today)
+    }
+    Panel(Modifier.fillMaxWidth()) {
+        SectionTitle("Running total")
+        ChartLegend(listOf("Planned" to PlannedColor, "Done" to Teal))
+        CumulativeLines(a.weeks, a.today)
+        Subtle(
+            "The gap between the lines is how far behind you are at the end of each week. " +
+                "Weeks in the future only show the plan.",
+            modifier = Modifier.padding(top = 8.dp),
+            size = 12,
+        )
+    }
+    if (app.history.size >= 2) {
+        Panel(Modifier.fillMaxWidth()) {
+            SectionTitle("Overdue work over time")
+            OverdueLine(app.history)
+            Subtle("One point per day the phone synced. Lower is better.", modifier = Modifier.padding(top = 8.dp), size = 12)
         }
-        Column(
-            Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            if (a.weeks.isEmpty()) {
-                Panel(Modifier.fillMaxWidth()) {
-                    SectionTitle("No data yet")
-                    Subtle("Charts appear once the phone has synced a study plan.")
-                }
-                return@Column
-            }
-            Panel(Modifier.fillMaxWidth()) {
-                SectionTitle("Hours per week")
-                Legend()
-                WeeklyBars(a.weeks, a.today)
-            }
-            Panel(Modifier.fillMaxWidth()) {
-                SectionTitle("Running total")
-                Legend()
-                CumulativeLines(a.weeks, a.today)
-                Subtle(
-                    "The gap between the lines is how far behind you are at the end of each week. " +
-                        "Weeks in the future only show the plan.",
-                    modifier = Modifier.padding(top = 8.dp),
-                    size = 12,
-                )
-            }
-            if (app.history.size >= 2) {
-                Panel(Modifier.fillMaxWidth()) {
-                    SectionTitle("Overdue work over time")
-                    OverdueLine(app.history)
-                    Subtle("One point per day the phone synced. Lower is better.", modifier = Modifier.padding(top = 8.dp), size = 12)
-                }
-            }
-        }
+    }
+    val perDay = tasks.filter { it.done && it.completedDay != null }
+        .groupingBy { LocalDate.ofEpochDay(it.completedDay!!) }.eachCount()
+    Panel(Modifier.fillMaxWidth()) {
+        SectionTitle("Tasks completed per day")
+        CalendarHeatmap(perDay, LocalDate.ofEpochDay(a.today), unit = "tasks done")
+    }
+    val byKind = tasks.filter { it.done && !it.isMilestone }
+        .groupBy { it.kind?.lowercase()?.replaceFirstChar { c -> c.uppercase() } ?: "Other" }
+        .map { (k, list) -> k to list.sumOf { it.plannedMinutes ?: 0 } / 60.0 }
+        .sortedByDescending { it.second }
+    Panel(Modifier.fillMaxWidth()) {
+        SectionTitle("Where the done hours went")
+        DonutChart(
+            byKind, centerLabel = String.format(java.util.Locale.US, "%.0fh", byKind.sumOf { it.second }),
+            format = { String.format(java.util.Locale.US, "%.1fh", it) },
+            emptyText = "Finish a task and its kind shows up here.",
+        )
     }
 }
 
-@Composable
-private fun Legend() {
-    Row(Modifier.padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
-        LegendDot(Color(0xFFB8BEE0), "Planned")
-        LegendDot(Teal, "Done")
-    }
-}
-
-@Composable
-private fun LegendDot(color: Color, label: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Canvas(Modifier.size(10.dp)) { drawCircle(color) }
-        Text(label, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
 
 @Composable
 private fun WeeklyBars(weeks: List<WeekStat>, today: Long) {

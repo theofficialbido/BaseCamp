@@ -1,14 +1,14 @@
 package com.bido.tododesk
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoStories
-import androidx.compose.material.icons.filled.Dashboard
-import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.ShowChart
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
@@ -21,6 +21,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
@@ -28,37 +33,66 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import kotlinx.coroutines.delay
 
-private enum class Screen(val label: String, val icon: ImageVector) {
-    DASHBOARD("Progress", Icons.Filled.Dashboard),
-    REVIEW("Review", Icons.Filled.EditNote),
-    PORTFOLIO("Portfolio", Icons.Filled.AutoStories),
-    CHARTS("Charts", Icons.Filled.ShowChart),
+enum class Page(val label: String, val icon: ImageVector) {
+    HOME("Home", Icons.Filled.Home),
+    TASKS("ToDo", Icons.Filled.Checklist),
+    BUDGET("Budget", Icons.Filled.AccountBalanceWallet),
     SETTINGS("Settings", Icons.Filled.Settings),
+}
+
+val TodoTabs = listOf("Overview", "Review", "Portfolio")
+val BudgetTabs = listOf("Overview", "Spending", "Transactions")
+
+/** Where the user is. The tab of each project page is remembered while you visit another page. */
+class Nav {
+    var page by mutableStateOf(Page.HOME)
+    var todoTab by mutableStateOf(0)
+    var budgetTab by mutableStateOf(0)
+
+    fun go(p: Page, tab: Int? = null) {
+        page = p
+        if (tab != null) when (p) {
+            Page.TASKS -> todoTab = tab.coerceIn(TodoTabs.indices)
+            Page.BUDGET -> budgetTab = tab.coerceIn(BudgetTabs.indices)
+            else -> Unit
+        }
+    }
 }
 
 fun main() = application {
     val app = remember { AppState(DataDir.default()).also { it.refreshMemory() } }
+    val nav = remember { Nav() }
     Window(
         onCloseRequest = {
             app.shutdown()
             exitApplication()
         },
-        title = "ToDoDesk",
+        title = "ToDoDesk - projects dashboard",
         icon = AppIconPainter(),
         state = rememberWindowState(size = DpSize(1240.dp, 820.dp)),
+        onPreviewKeyEvent = { ev ->
+            if (ev.type != KeyEventType.KeyDown) return@Window false
+            when {
+                ev.key == Key.F5 -> { app.refreshBudget(); true }
+                ev.isCtrlPressed && ev.key == Key.One -> { nav.go(Page.HOME); true }
+                ev.isCtrlPressed && ev.key == Key.Two -> { nav.go(Page.TASKS); true }
+                ev.isCtrlPressed && ev.key == Key.Three -> { nav.go(Page.BUDGET); true }
+                ev.isCtrlPressed && ev.key == Key.Four -> { nav.go(Page.SETTINGS); true }
+                else -> false
+            }
+        },
     ) {
         val dark = when (app.settings.theme) {
             ThemeChoice.SYSTEM -> isSystemInDarkTheme()
             ThemeChoice.LIGHT -> false
             ThemeChoice.DARK -> true
         }
-        AppTheme(dark) { Root(app) }
+        AppTheme(dark) { Root(app, nav) }
     }
 }
 
 @Composable
-private fun Root(app: AppState) {
-    var screen by remember { mutableStateOf(Screen.DASHBOARD) }
+private fun Root(app: AppState, nav: Nav) {
     LaunchedEffect(Unit) {
         while (true) {
             delay(60_000)
@@ -67,21 +101,22 @@ private fun Root(app: AppState) {
     }
     Row(Modifier.fillMaxSize()) {
         NavigationRail {
-            Screen.values().forEach { s ->
+            Page.values().forEach { p ->
                 NavigationRailItem(
-                    selected = screen == s,
-                    onClick = { screen = s },
-                    icon = { Icon(s.icon, contentDescription = s.label) },
-                    label = { Text(s.label) },
+                    selected = nav.page == p,
+                    onClick = { nav.go(p) },
+                    icon = { Icon(p.icon, contentDescription = p.label) },
+                    label = { Text(p.label) },
                 )
             }
         }
-        when (screen) {
-            Screen.DASHBOARD -> DashboardScreen(app, onOpenSettings = { screen = Screen.SETTINGS })
-            Screen.REVIEW -> ReviewScreen(app)
-            Screen.PORTFOLIO -> PortfolioScreen(app)
-            Screen.CHARTS -> ChartsScreen(app)
-            Screen.SETTINGS -> SettingsScreen(app)
+        Box(Modifier.weight(1f).fillMaxSize()) {
+            when (nav.page) {
+                Page.HOME -> HomeScreen(app, nav)
+                Page.TASKS -> TodoPage(app, nav)
+                Page.BUDGET -> BudgetPage(app, nav)
+                Page.SETTINGS -> SettingsScreen(app)
+            }
         }
     }
 }
