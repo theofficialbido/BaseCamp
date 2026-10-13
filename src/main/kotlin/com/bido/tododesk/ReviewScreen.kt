@@ -1,0 +1,166 @@
+package com.bido.tododesk
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ReviewScreen(app: AppState) {
+    val a = app.analysis
+    val thisWeek = Analyzer.weekStart(app.today)
+    var weekStart by remember { mutableStateOf(thisWeek) }
+    val existing = app.reviews.firstOrNull { it.weekStart == LocalDate.ofEpochDay(weekStart).toString() }
+    val stat = a.weeks.firstOrNull { it.weekStart == weekStart }
+
+    var hours by remember(weekStart, existing) {
+        mutableStateOf(existing?.hoursDone?.let { "%.1f".format(it) } ?: "%.1f".format((stat?.doneMinutes ?: 0) / 60.0))
+    }
+    var energy by remember(weekStart, existing) { mutableStateOf(existing?.energy ?: 3) }
+    var wentWell by remember(weekStart, existing) { mutableStateOf(existing?.wentWell ?: "") }
+    var blockers by remember(weekStart, existing) { mutableStateOf(existing?.blockers ?: "") }
+    var learned by remember(weekStart, existing) { mutableStateOf(existing?.learned ?: "") }
+    var links by remember(weekStart, existing) { mutableStateOf(existing?.links ?: "") }
+    var nextFocus by remember(weekStart, existing) { mutableStateOf(existing?.nextFocus ?: "") }
+    var savedNote by remember(weekStart) { mutableStateOf<String?>(null) }
+
+    ScreenColumn {
+        GradientHeader {
+            Column {
+                Text("Weekly review", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "Thursday is for writing up the week: it shows what you really understood.",
+                    color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp,
+                )
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(24.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(
+                Modifier.weight(1.6f).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Panel(Modifier.fillMaxWidth()) {
+                    SectionTitle("Which week")
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(0, 1, 2, 3).forEach { back ->
+                            val ws = thisWeek - 7L * back
+                            FilterChip(
+                                selected = weekStart == ws,
+                                onClick = { weekStart = ws },
+                                label = { Text(if (back == 0) "This week" else if (back == 1) "Last week" else "${fmtShort(ws)}") },
+                            )
+                        }
+                    }
+                    Subtle(
+                        "Sat ${fmtShort(weekStart)} to Fri ${fmtShort(weekStart + 6)}" +
+                            (stat?.let { "  ·  plan: ${formatMinutes(it.doneMinutes)} done of ${formatMinutes(it.plannedMinutes)}" } ?: ""),
+                        modifier = Modifier.padding(top = 10.dp),
+                    )
+                }
+                Panel(Modifier.fillMaxWidth()) {
+                    SectionTitle("How it went")
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = hours,
+                            onValueChange = { hours = it.filter { c -> c.isDigit() || c == '.' }.take(5) },
+                            label = { Text("Hours actually done") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Column(Modifier.weight(1.4f)) {
+                            Subtle("Energy", size = 12)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                (1..5).forEach { n ->
+                                    FilterChip(selected = energy == n, onClick = { energy = n }, label = { Text("$n") })
+                                }
+                            }
+                        }
+                    }
+                    Field("What went well", wentWell) { wentWell = it }
+                    Field("What got in the way", blockers) { blockers = it }
+                    Field("What I learned", learned) { learned = it }
+                    Field("Links (write-ups, repos, notes)", links) { links = it }
+                    Field("Focus for next week", nextFocus) { nextFocus = it }
+                    Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Button(onClick = {
+                            app.saveReview(
+                                WeeklyReview(
+                                    weekStart = LocalDate.ofEpochDay(weekStart).toString(),
+                                    planWeekNo = stat?.weekNo,
+                                    hoursDone = hours.toDoubleOrNull() ?: 0.0,
+                                    energy = energy,
+                                    wentWell = wentWell, blockers = blockers, learned = learned,
+                                    links = links, nextFocus = nextFocus,
+                                    savedAt = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")),
+                                )
+                            )
+                            savedNote = "Saved. It is now part of the memory folder."
+                        }) { Text(if (existing == null) "Save review" else "Update review") }
+                        savedNote?.let { Subtle(it, Modifier.padding(start = 14.dp)) }
+                    }
+                }
+            }
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                SectionTitle("Past reviews")
+                if (app.reviews.isEmpty()) Subtle("Your saved reviews will appear here.")
+                app.reviews.forEach { r ->
+                    val ws = LocalDate.parse(r.weekStart).toEpochDay()
+                    Panel(Modifier.fillMaxWidth().clickable { weekStart = ws }) {
+                        Text("Week of ${fmtShort(ws)}", fontWeight = FontWeight.SemiBold)
+                        Subtle("${"%.1f".format(r.hoursDone)} h  ·  energy ${r.energy}/5")
+                        if (r.learned.isNotBlank()) {
+                            Text(
+                                r.learned.trim(),
+                                fontSize = 13.sp,
+                                maxLines = 3,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(top = 6.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Field(label: String, value: String, onChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        label = { Text(label) },
+        minLines = 2,
+        maxLines = 6,
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+    )
+}

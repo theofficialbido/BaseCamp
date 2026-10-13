@@ -1,0 +1,203 @@
+package com.bido.tododesk
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.nio.charset.StandardCharsets
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.security.SecureRandom
+
+/** Writes [text] to [file] via a temp file so a crash never leaves a half-written file behind. */
+fun writeAtomic(file: File, text: String) {
+    file.parentFile?.mkdirs()
+    val tmp = File(file.parentFile, file.name + ".tmp")
+    tmp.writeText(text, StandardCharsets.UTF_8)
+    Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+}
+
+/** Everything the app keeps for itself lives under one folder (default %LOCALAPPDATA%\ToDoDesk). */
+class DataDir(val root: File) {
+    init { root.mkdirs() }
+
+    val snapshotFile = File(root, "snapshot.json")
+    val historyFile = File(root, "history.json")
+    val portfolioFile = File(root, "portfolio.json")
+    val settingsFile = File(root, "settings.json")
+    val reviewsDir = File(root, "reviews")
+
+    companion object {
+        fun default(): DataDir {
+            val base = System.getenv("LOCALAPPDATA")?.takeIf { it.isNotBlank() }
+                ?: (System.getProperty("user.home") + File.separator + ".tododesk-data")
+            return DataDir(File(base, "ToDoDesk"))
+        }
+    }
+}
+
+enum class ThemeChoice { SYSTEM, LIGHT, DARK }
+
+data class AppSettings(
+    val token: String,
+    val port: Int,
+    val memoryDir: String,
+    val theme: ThemeChoice,
+) {
+    companion object {
+        const val DEFAULT_PORT = 8766
+        private const val ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+
+        fun newToken(): String {
+            val r = SecureRandom()
+            return (1..8).map { ALPHABET[r.nextInt(ALPHABET.length)] }.joinToString("")
+        }
+
+        fun defaultMemoryDir(): String =
+            File(System.getProperty("user.home"), "Documents" + File.separator + "ToDo Memory").path
+
+        fun load(dir: DataDir): AppSettings {
+            // Editors on Windows like to add a byte-order mark; tolerate it.
+            val o = runCatching { JSONObject(dir.settingsFile.readText().trimStart('﻿')) }.getOrNull()
+            val settings = AppSettings(
+                token = o?.optString("token").orEmpty().ifBlank { newToken() },
+                port = o?.optInt("port", DEFAULT_PORT)?.takeIf { it == 0 || it in 1024..65535 } ?: DEFAULT_PORT,
+                memoryDir = o?.optString("memoryDir").orEmpty().ifBlank { defaultMemoryDir() },
+                theme = runCatching { ThemeChoice.valueOf(o?.optString("theme").orEmpty()) }.getOrDefault(ThemeChoice.SYSTEM),
+            )
+            if (o == null || !o.has("token")) settings.save(dir)
+            return settings
+        }
+    }
+
+    fun save(dir: DataDir) {
+        val o = JSONObject().put("token", token).put("port", port).put("memoryDir", memoryDir).put("theme", theme.name)
+        writeAtomic(dir.settingsFile, o.toString(2))
+    }
+}
+
+// ---- progress history (one summary per day, charts use it) ------------------------------------------------
+
+data class DaySummary(
+    val date: String,
+    val tasksDone: Int,
+    val tasksTotal: Int,
+    val minutesDone: Int,
+    val minutesPlanned: Int,
+    val overdueMinutes: Int,
+)
+
+object HistoryStore {
+    fun load(dir: DataDir): List<DaySummary> {
+        val arr = runCatching { JSONArray(dir.historyFile.readText()) }.getOrNull() ?: return emptyList()
+        return (0 until arr.length()).map {
+            val o = arr.getJSONObject(it)
+            DaySummary(
+                o.getString("date"), o.getInt("tasksDone"), o.getInt("tasksTotal"),
+                o.getInt("minutesDone"), o.getInt("minutesPlanned"), o.getInt("overdueMinutes"),
+            )
+        }.sortedBy { it.date }
+    }
+
+    fun upsert(dir: DataDir, entry: DaySummary): List<DaySummary> {
+        val list = load(dir).filter { it.date != entry.date } + entry
+        val sorted = list.sortedBy { it.date }
+        val arr = JSONArray()
+        sorted.forEach {
+            arr.put(
+                JSONObject().put("date", it.date).put("tasksDone", it.tasksDone).put("tasksTotal", it.tasksTotal)
+                    .put("minutesDone", it.minutesDone).put("minutesPlanned", it.minutesPlanned)
+                    .put("overdueMinutes", it.overdueMinutes)
+            )
+        }
+        writeAtomic(dir.historyFile, arr.toString(2))
+        return sorted
+    }
+}
+
+// ---- weekly reviews ---------------------------------------------------------------------------------------
+
+data class WeeklyReview(
+    /** ISO date of the Saturday that starts the reviewed week. */
+    val weekStart: String,
+    val planWeekNo: Int?,
+    val hoursDone: Double,
+    val energy: Int,
+    val wentWell: String,
+    val blockers: String,
+    val learned: String,
+    val links: String,
+    val nextFocus: String,
+    val savedAt: String,
+)
+
+object ReviewStore {
+    fun load(dir: DataDir): List<WeeklyReview> {
+        val files = dir.reviewsDir.listFiles { f -> f.extension == "json" } ?: return emptyList()
+        return files.mapNotNull { f ->
+            runCatching {
+                val o = JSONObject(f.readText())
+                WeeklyReview(
+                    weekStart = o.getString("weekStart"),
+                    planWeekNo = if (o.isNull("planWeekNo")) null else o.getInt("planWeekNo"),
+                    hoursDone = o.getDouble("hoursDone"),
+                    energy = o.getInt("energy"),
+                    wentWell = o.optString("wentWell"), blockers = o.optString("blockers"),
+                    learned = o.optString("learned"), links = o.optString("links"),
+                    nextFocus = o.optString("nextFocus"), savedAt = o.optString("savedAt"),
+                )
+            }.getOrNull()
+        }.sortedByDescending { it.weekStart }
+    }
+
+    fun save(dir: DataDir, r: WeeklyReview) {
+        val o = JSONObject().put("weekStart", r.weekStart).put("planWeekNo", r.planWeekNo ?: JSONObject.NULL)
+            .put("hoursDone", r.hoursDone).put("energy", r.energy).put("wentWell", r.wentWell)
+            .put("blockers", r.blockers).put("learned", r.learned).put("links", r.links)
+            .put("nextFocus", r.nextFocus).put("savedAt", r.savedAt)
+        writeAtomic(File(dir.reviewsDir, "${r.weekStart}.json"), o.toString(2))
+    }
+}
+
+// ---- portfolio --------------------------------------------------------------------------------------------
+
+enum class PortfolioKind(val label: String) { WRITE_UP("Write-up"), PROJECT("Project"), LAB("Lab"), CERT("Certificate"), OTHER("Other") }
+enum class PortfolioStatus(val label: String) { IDEA("Idea"), IN_PROGRESS("In progress"), PUBLISHED("Published") }
+
+data class PortfolioItem(
+    val id: String,
+    val title: String,
+    val kind: PortfolioKind,
+    val status: PortfolioStatus,
+    val url: String,
+    /** ISO date it was published or completed, empty if not yet. */
+    val date: String,
+    val notes: String,
+)
+
+object PortfolioStore {
+    fun load(dir: DataDir): List<PortfolioItem> {
+        val arr = runCatching { JSONArray(dir.portfolioFile.readText()) }.getOrNull() ?: return emptyList()
+        return (0 until arr.length()).mapNotNull {
+            runCatching {
+                val o = arr.getJSONObject(it)
+                PortfolioItem(
+                    id = o.getString("id"), title = o.getString("title"),
+                    kind = PortfolioKind.valueOf(o.getString("kind")),
+                    status = PortfolioStatus.valueOf(o.getString("status")),
+                    url = o.optString("url"), date = o.optString("date"), notes = o.optString("notes"),
+                )
+            }.getOrNull()
+        }
+    }
+
+    fun save(dir: DataDir, items: List<PortfolioItem>) {
+        val arr = JSONArray()
+        items.forEach {
+            arr.put(
+                JSONObject().put("id", it.id).put("title", it.title).put("kind", it.kind.name)
+                    .put("status", it.status.name).put("url", it.url).put("date", it.date).put("notes", it.notes)
+            )
+        }
+        writeAtomic(dir.portfolioFile, arr.toString(2))
+    }
+}
