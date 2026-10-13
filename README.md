@@ -25,6 +25,20 @@ Phone (ToDo)  --Wi-Fi, one way-->  ToDoDesk (Windows)  -->  Claude memory folder
 
 The server answers private-network addresses only, needs the pairing code on every request, and only accepts snapshots. It is plain HTTP on your own network. Windows may ask once to allow the app on private networks.
 
+## Updating the phone apps
+
+**Settings, Phone apps** has a card per phone app (ToDo and Budget Tracker). Each card shows the build on the phone, the build ready on this PC, when the app's source last changed, and one of these states: up to date, update available, or sent.
+
+**Update phone** does it all in one click:
+
+1. If the sources changed (or the phone already has the published build), it runs `gradlew publishUpdate` in the app's project folder (default `%USERPROFILE%\Projects\ToDo` and `...\BudgetSync`, changeable on the card). That builds the signed APK and writes `app.apk` and `version.json` to `%LOCALAPPDATA%\ToDoDesk\update\todo` or `%LOCALAPPDATA%\BudgetSync\update`. The build log streams into the card.
+2. It offers that build to the phone. The laptop cannot call the phone, so the offer rides on the answer to the phone's next sync (`update` in the reply). Open the app on the phone to sync at once.
+3. The phone downloads the APK from `/api/<app>/app/apk`, checks that it is a newer build of itself, and installs it with Android's package installer, keeping all its data. On Android 12+ this needs no tap once the app has updated itself one time. Before that, Android shows its install dialog (or an "Update ready" notification when the app is not on screen). Right after the update the app syncs, and the card turns "Up to date".
+
+Both apps set `versionCode` to the minutes since 2026-01-01 at build time, so every build is newer than the last, and the code tells when a build was made.
+
+**First time only:** phone apps older than this feature do not report their version and ignore offers. Install the next build by hand once (`ToDo.apk` / `BudgetTracker.apk` in each project folder, or Budget's "Check for update"), and allow "Install unknown apps" for the app when Android asks. Builds need JDK 17 (`JAVA_HOME`) and the Android SDK on this PC.
+
 ## Run and build
 
 Needs JDK 17.

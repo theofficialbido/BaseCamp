@@ -25,6 +25,10 @@ class DataDir(val root: File) {
     val portfolioFile = File(root, "portfolio.json")
     val settingsFile = File(root, "settings.json")
     val budgetCacheFile = File(root, "budget_cache.json")
+    /** The phones' reported versions and open update offers. */
+    val phoneAppsFile = File(root, "phone_apps.json")
+    /** Where the ToDo project's publishUpdate task puts app.apk and version.json. */
+    val todoUpdateDir = File(root, "update" + File.separator + "todo")
     val reviewsDir = File(root, "reviews")
 
     companion object {
@@ -45,6 +49,9 @@ data class AppSettings(
     val theme: ThemeChoice,
     /** The Budget.xlsx the budget half of the helper reads and writes. */
     val workbookPath: String = BudgetService.defaultWorkbook(),
+    /** The Android projects "Update phone" builds from. */
+    val todoProject: String = defaultProject(PhoneApp.TODO),
+    val budgetProject: String = defaultProject(PhoneApp.BUDGET),
 ) {
     companion object {
         const val DEFAULT_PORT = 8765
@@ -56,6 +63,9 @@ data class AppSettings(
             val r = SecureRandom()
             return (1..8).map { ALPHABET[r.nextInt(ALPHABET.length)] }.joinToString("")
         }
+
+        fun defaultProject(app: PhoneApp): String =
+            File(System.getProperty("user.home"), "Projects" + File.separator + app.folder).path
 
         fun defaultMemoryDir(): String =
             File(System.getProperty("user.home"), "Documents" + File.separator + "ToDo Memory").path
@@ -70,15 +80,19 @@ data class AppSettings(
                 memoryDir = o?.optString("memoryDir").orEmpty().ifBlank { defaultMemoryDir() },
                 theme = runCatching { ThemeChoice.valueOf(o?.optString("theme").orEmpty()) }.getOrDefault(ThemeChoice.SYSTEM),
                 workbookPath = o?.optString("workbookPath").orEmpty().ifBlank { BudgetService.defaultWorkbook() },
+                todoProject = o?.optString("todoProject").orEmpty().ifBlank { defaultProject(PhoneApp.TODO) },
+                budgetProject = o?.optString("budgetProject").orEmpty().ifBlank { defaultProject(PhoneApp.BUDGET) },
             )
             if (o == null || !o.has("token")) settings.save(dir)
             return settings
         }
     }
 
+    fun project(app: PhoneApp): String = if (app == PhoneApp.TODO) todoProject else budgetProject
+
     fun save(dir: DataDir) {
         val o = JSONObject().put("token", token).put("port", port).put("memoryDir", memoryDir).put("theme", theme.name)
-            .put("workbookPath", workbookPath)
+            .put("workbookPath", workbookPath).put("todoProject", todoProject).put("budgetProject", budgetProject)
         writeAtomic(dir.settingsFile, o.toString(2))
     }
 }

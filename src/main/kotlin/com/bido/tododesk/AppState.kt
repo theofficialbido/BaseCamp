@@ -68,6 +68,13 @@ class AppState(
         Thread(r, "tododesk-budget").apply { isDaemon = true }
     }
 
+    // ---- phone app updates ----
+    val phoneUpdates = PhoneUpdates(
+        dir.phoneAppsFile,
+        publishDir = { if (it == PhoneApp.TODO) dir.todoUpdateDir else budgetDataDir.resolve("update").toFile() },
+        projectDir = { File(settings.project(it)) },
+    )
+
     private val io = Executors.newSingleThreadExecutor { r -> Thread(r, "tododesk-io").apply { isDaemon = true } }
     private var server: SyncServer? = null
 
@@ -83,6 +90,7 @@ class AppState(
         portfolio = PortfolioStore.load(dir)
         loadBudgetCache()
         if (autoPollBudget) startBudgetPolling()
+        if (autoPollBudget) budgetPoller.scheduleWithFixedDelay({ phoneUpdates.refreshAll() }, 0, 2, TimeUnit.MINUTES)
         startServer()
     }
 
@@ -93,7 +101,10 @@ class AppState(
         server = null
         serverRunning = false
         serverError = null
-        val s = SyncServer(settings.port, { settings.token }, { budgetService }, { refreshBudget() }) { receive(it) }
+        val s = SyncServer(
+            settings.port, { settings.token }, { budgetService }, { refreshBudget() },
+            phoneSync = phoneUpdates::onPhoneSync, todoUpdateDir = dir.todoUpdateDir.toPath(),
+        ) { receive(it) }
         try {
             s.start()
             server = s
@@ -152,6 +163,11 @@ class AppState(
     fun setMemoryDir(path: String) {
         settings = settings.copy(memoryDir = path).also { it.save(dir) }
         refreshMemory()
+    }
+
+    fun setProjectDir(app: PhoneApp, path: String) {
+        settings = (if (app == PhoneApp.TODO) settings.copy(todoProject = path) else settings.copy(budgetProject = path)).also { it.save(dir) }
+        phoneUpdates.refreshAsync()
     }
 
     // ---- budget polling -------------------------------------------------------------------------------------

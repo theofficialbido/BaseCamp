@@ -107,6 +107,8 @@ fun SettingsScreen(app: AppState) {
                 )
             }
 
+            PhoneAppsPanel(app)
+
             Panel(Modifier.fillMaxWidth()) {
                 SectionTitle("Budget workbook")
                 Subtle(

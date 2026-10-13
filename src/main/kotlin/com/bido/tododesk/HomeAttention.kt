@@ -47,6 +47,11 @@ fun attentionItems(app: AppState, limit: Int = 5): List<Attention> {
             out += Attention(monthTitle(it.month) + " needs a month-end decision on the phone", Warn, Page.BUDGET, 1)
         }
     }
+    app.phoneUpdates.info.forEach { (p, i) ->
+        if (i.status == UpdateStatus.OUT_OF_DATE) {
+            out += Attention("The " + p.label + " app on the phone is out of date. Update it from Settings.", Warn, Page.SETTINGS)
+        }
+    }
     when (val f = app.budgetFetch) {
         BudgetFetch.Busy, is BudgetFetch.Error ->
             out += Attention(budgetFetchMessage(f), Bad, Page.BUDGET, 0)

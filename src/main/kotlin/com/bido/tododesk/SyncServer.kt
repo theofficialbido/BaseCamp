@@ -4,7 +4,10 @@ import com.bido.budgetsync.helper.BusyException
 import com.bido.budgetsync.helper.ConflictException
 import com.bido.budgetsync.helper.FullException
 import com.bido.todo.sync.SyncJson
+import com.bido.todo.sync.SyncReply
+import com.bido.todo.sync.SyncReplyJson
 import com.bido.todo.sync.SyncSnapshot
+import com.bido.todo.sync.UpdateOffer
 import com.fasterxml.jackson.core.JsonProcessingException
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
@@ -14,6 +17,7 @@ import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.NetworkInterface
+import java.nio.file.Path
 import java.security.MessageDigest
 import java.time.format.DateTimeParseException
 import java.util.concurrent.Executors
@@ -21,7 +25,8 @@ import java.util.concurrent.Executors
 /**
  * The single helper both phone apps talk to, on one port with one pairing code.
  *
- * - POST /api/todo/sync: the ToDo app's snapshot.
+ * - POST /api/todo/sync: the ToDo app's snapshot. The answer carries an update offer after "Update phone".
+ * - GET /api/todo/app/version, /api/todo/app/apk: the ToDo app's published build.
  * - /api/budget/...: everything the Budget app uses (snapshot sync, state, entries, plans, updates).
  * - Every request needs the code as `Authorization: Bearer <code>` or `X-Token: <code>`.
  * - Only private, loopback, link-local and Tailscale addresses are served; bodies are limited to 16 MB.
@@ -31,6 +36,10 @@ class SyncServer(
     private val token: () -> String,
     private val budget: (() -> BudgetService)? = null,
     private val onBudgetChanged: () -> Unit = {},
+    /** Records the version a phone app reported and returns the build to offer it, if "Update phone" was pressed. */
+    private val phoneSync: (PhoneApp, Long, String) -> AppBuild? = { _, _, _ -> null },
+    /** Where the ToDo app's published APK lives (served at /api/todo/app/...). */
+    private val todoUpdateDir: Path? = null,
     private val onSnapshot: (SyncSnapshot) -> Unit,
 ) {
     private var server: HttpServer? = null
@@ -59,10 +68,12 @@ class SyncServer(
                     return@handle
                 }
                 onSnapshot(snapshot)
-                reply(ex, 200, """{"ok":true,"tasks":${snapshot.tasks.size}}""")
+                val offer = phoneSync(PhoneApp.TODO, snapshot.appVersionCode, snapshot.appVersionName)
+                reply(ex, 200, SyncReplyJson.encode(SyncReply(snapshot.tasks.size, offer?.let { UpdateOffer(it.versionCode, it.versionName) })))
             }
         }
-        budget?.let { svc -> BudgetRoutes.register(s, "/api/budget", svc, ::handle, onBudgetChanged) }
+        s.createContext("/api/todo/app") { ex -> handle(ex) { serveUpdateFile(ex, todoUpdateDir, "/api/todo") } }
+        budget?.let { svc -> BudgetRoutes.register(s, "/api/budget", svc, ::handle, onBudgetChanged) { code, name -> phoneSync(PhoneApp.BUDGET, code, name) } }
         s.executor = Executors.newFixedThreadPool(4) { r -> Thread(r, "sync-http").apply { isDaemon = true } }
         s.start()
         server = s

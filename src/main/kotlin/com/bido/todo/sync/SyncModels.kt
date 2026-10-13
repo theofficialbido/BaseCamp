@@ -34,6 +34,9 @@ data class SyncSnapshot(
     val tasks: List<SyncTask>,
     /** The study plan in use, or null when no plan has been loaded. */
     val plan: StudyPlan?,
+    /** The installed app's build (versionCode, minutes since 2026-01-01 at build time); 0 from apps older than this field. */
+    val appVersionCode: Long = 0,
+    val appVersionName: String = "",
 ) {
     companion object {
         const val VERSION = 1
@@ -48,6 +51,8 @@ object SyncJson {
         root.put("generatedAt", s.generatedAt)
         root.put("today", s.today)
         root.put("allTimeDone", s.allTimeDone)
+        root.put("appVersionCode", s.appVersionCode)
+        root.put("appVersionName", s.appVersionName)
         val tasks = JSONArray()
         for (t in s.tasks) {
             val o = JSONObject()
@@ -101,9 +106,37 @@ object SyncJson {
             allTimeDone = root.optInt("allTimeDone", 0),
             tasks = tasks,
             plan = plan,
+            appVersionCode = root.optLong("appVersionCode", 0),
+            appVersionName = root.optString("appVersionName", ""),
         )
     }
 
     private fun JSONObject.optStringOrNull(key: String): String? =
         if (isNull(key)) null else getString(key)
+}
+
+/** A newer build of the phone app that the laptop has ready. The phone downloads it from /api/todo/app/apk. */
+data class UpdateOffer(val versionCode: Long, val versionName: String)
+
+/** The laptop's answer to a sync. [update] is set only after "Update phone" was pressed on the laptop. */
+data class SyncReply(val tasks: Int, val update: UpdateOffer?)
+
+object SyncReplyJson {
+    fun encode(r: SyncReply): String {
+        val root = JSONObject()
+        root.put("ok", true)
+        root.put("tasks", r.tasks)
+        r.update?.let { root.put("update", JSONObject().put("versionCode", it.versionCode).put("versionName", it.versionName)) }
+        return root.toString()
+    }
+
+    /** Lenient: an older laptop answers without "update". */
+    fun decode(text: String): SyncReply {
+        val root = runCatching { JSONObject(text) }.getOrNull() ?: return SyncReply(0, null)
+        val u = root.optJSONObject("update")
+        return SyncReply(
+            tasks = root.optInt("tasks", 0),
+            update = u?.let { UpdateOffer(it.optLong("versionCode", 0), it.optString("versionName", "")) }?.takeIf { it.versionCode > 0 },
+        )
+    }
 }

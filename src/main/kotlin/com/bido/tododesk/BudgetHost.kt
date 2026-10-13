@@ -6,6 +6,7 @@ import com.bido.budgetsync.helper.SnapshotService
 import com.bido.budgetsync.helper.SyncLedger
 import com.bido.budgetsync.sync.ReceiptJson
 import com.bido.budgetsync.sync.SnapshotJson
+import com.bido.budgetsync.sync.UpdateOffer
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.sun.net.httpserver.HttpExchange
@@ -48,6 +49,8 @@ object BudgetRoutes {
     fun register(
         s: HttpServer, prefix: String, svc: () -> BudgetService,
         guard: (HttpExchange, () -> Unit) -> Unit, onChanged: () -> Unit,
+        /** Gets the phone's versionCode and versionName on each sync; returns the build to offer it, if any. */
+        phoneSync: (Long, String) -> AppBuild? = { _, _ -> null },
     ) {
         fun json(ex: HttpExchange, code: Int, body: Any) = rawReply(ex, code, svc().mapper.writeValueAsString(body))
         fun array(ex: HttpExchange): JsonNode? {
@@ -69,7 +72,8 @@ object BudgetRoutes {
                 }
                 val receipt = svc().snapshots.receive(snapshot, text)
                 onChanged()
-                rawReply(ex, 200, ReceiptJson.encode(receipt))
+                val offer = phoneSync(snapshot.appVersionCode, snapshot.appVersion)?.let { UpdateOffer(it.versionCode, it.versionName) }
+                rawReply(ex, 200, ReceiptJson.encode(receipt.copy(update = offer)))
             }
         }
         s.createContext("$prefix/state") { ex ->
@@ -77,20 +81,7 @@ object BudgetRoutes {
                 if (ex.requestMethod != "GET") json(ex, 405, mapOf("error" to "GET only")) else json(ex, 200, svc().book.readState())
             }
         }
-        s.createContext("$prefix/app") { ex ->
-            guard(ex) {
-                val name = when (ex.requestURI.path) { "$prefix/app/version" -> "version.json"; "$prefix/app/apk" -> "app.apk"; else -> null }
-                val file = name?.let { svc().updateDir.resolve(it) }
-                if (ex.requestMethod != "GET") json(ex, 405, mapOf("error" to "GET only"))
-                else if (file == null || !Files.isRegularFile(file)) json(ex, 404, mapOf("error" to "no update published"))
-                else {
-                    val type = if (name == "app.apk") "application/vnd.android.package-archive" else "application/json; charset=utf-8"
-                    ex.responseHeaders.add("Content-Type", type)
-                    ex.sendResponseHeaders(200, Files.size(file))
-                    ex.responseBody.use { out -> Files.newInputStream(file).use { it.copyTo(out) } }
-                }
-            }
-        }
+        s.createContext("$prefix/app") { ex -> guard(ex) { serveUpdateFile(ex, svc().updateDir, prefix) } }
         registerWrites(s, prefix, svc, guard, onChanged, ::json, ::array)
     }
 }
