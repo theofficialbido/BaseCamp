@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Text
@@ -69,7 +70,7 @@ fun main() = application {
             app.shutdown()
             exitApplication()
         },
-        title = "ToDoDesk - projects dashboard",
+        title = "ToDoDesk – Projects Dashboard",
         icon = AppIconPainter(),
         state = rememberWindowState(size = DpSize(1240.dp, 820.dp)),
         onPreviewKeyEvent = { ev ->
@@ -89,7 +90,12 @@ fun main() = application {
             ThemeChoice.LIGHT -> false
             ThemeChoice.DARK -> true
         }
-        AppTheme(dark) { Root(app, nav) }
+        AppTheme(dark) {
+            val bar = MaterialTheme.colorScheme.surface
+            val barText = MaterialTheme.colorScheme.onSurface
+            LaunchedEffect(dark) { TitleBar.apply(window, dark, bar, barText) }
+            Root(app, nav)
+        }
     }
 }
 

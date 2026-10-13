@@ -18,6 +18,7 @@ dependencies {
     implementation(libs.jmdns)
     implementation(libs.slf4j.nop)
     implementation(libs.coroutines.swing)
+    implementation(libs.jna)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlin.test)
