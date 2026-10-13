@@ -102,7 +102,9 @@ object GradleRunner : BuildRunner {
     override fun run(project: File, onLine: (String) -> Unit): Int {
         val gradlew = File(project, "gradlew.bat")
         require(gradlew.isFile) { "No gradlew.bat in " + project.path + ". Choose the app's project folder." }
-        val p = ProcessBuilder("cmd.exe", "/c", gradlew.path, "publishUpdate", "--console=plain")
+        // --no-daemon: a Gradle daemon left running by another program (for example one inside a sandboxed app, whose
+        // %LOCALAPPDATA% is redirected) would do the build there, and the APK would land where this app cannot see it.
+        val p = ProcessBuilder("cmd.exe", "/c", gradlew.path, "publishUpdate", "--console=plain", "--no-daemon")
             .directory(project).redirectErrorStream(true).start()
         p.outputStream.close()
         p.inputStream.bufferedReader().forEachLine(onLine)
