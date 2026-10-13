@@ -8,6 +8,11 @@ plugins {
 
 kotlin { jvmToolchain(17) }
 
+// The same build number as the phone apps: minutes since 2026-01-01, so every build is newer than the last and the app
+// can tell when it was built. Settings compares it with the sources to offer "Update BaseCamp".
+val appVersionCode = ((System.currentTimeMillis() - 1_767_225_600_000L) / 60_000L).toInt()
+val appVersionName = "1.1"
+
 dependencies {
     implementation(compose.desktop.currentOs)
     implementation(compose.material3)
@@ -26,10 +31,11 @@ dependencies {
 
 compose.desktop {
     application {
-        mainClass = "com.bido.tododesk.MainKt"
+        mainClass = "com.bido.basecamp.MainKt"
+        jvmArgs += listOf("-Dbasecamp.build=$appVersionCode", "-Dbasecamp.version=$appVersionName")
         nativeDistributions {
             targetFormats(TargetFormat.Msi)
-            packageName = "ToDoDesk"
+            packageName = "BaseCamp"
             packageVersion = "1.0.0"
             description = "Progress tracker for the ToDo phone app"
             // The packaged runtime is trimmed; the sync server needs the JDK's built-in HTTP server module.

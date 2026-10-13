@@ -1,9 +1,11 @@
-# ToDoDesk
+# BaseCamp
 
-The Windows companion of the **ToDo** phone app (`../ToDo`). It receives your progress from the phone over your home Wi-Fi and tells you whether you are on track.
+The Windows home base for two phone apps, **ToDo** (`../ToDo`) and **Budget Tracker** (`../BudgetSync`). It receives your study progress and your spending over your home Wi-Fi, tells you whether you are on track, and keeps both phone apps updated.
+
+BaseCamp was called **ToDoDesk** until October 2026. The first install under the new name moves the data from `%LOCALAPPDATA%\ToDoDesk` to `%LOCALAPPDATA%\BaseCamp`, including settings, pairing code, history, reviews and portfolio. It also replaces the old program and shortcuts. Nothing needs to change on the phones.
 
 ```
-Phone (ToDo)  --Wi-Fi, one way-->  ToDoDesk (Windows)  -->  Claude memory folder
+Phone (ToDo)  --Wi-Fi, one way-->  BaseCamp (Windows)  -->  Claude memory folder
 ```
 
 ## What it does
@@ -19,7 +21,7 @@ Phone (ToDo)  --Wi-Fi, one way-->  ToDoDesk (Windows)  -->  Claude memory folder
 
 ## Pair the phone
 
-1. Start ToDoDesk and open **Settings**: it shows this PC's address, a port (default 8765) and an 8-character pairing code. **One address, port and code serve both phone apps**: ToDo (Plan screen, Laptop sync) and Budget Tracker (Settings). The ToDo app posts to `/api/todo/sync`, the Budget app to `/api/budget/...`; the old standalone BudgetSync helper is retired.
+1. Start BaseCamp and open **Settings**: it shows this PC's address, a port (default 8765) and an 8-character pairing code. **One address, port and code serve both phone apps**: ToDo (Plan screen, Laptop sync) and Budget Tracker (Settings). The ToDo app posts to `/api/todo/sync`, the Budget app to `/api/budget/...`; the old standalone BudgetSync helper is retired.
 2. On the phone: Plan screen, **Laptop sync**, enter them and switch it on.
 3. The phone pushes a few seconds after anything changes, every 30 minutes in the background, and on **Save and sync now**.
 
@@ -31,13 +33,21 @@ The server answers private-network addresses only, needs the pairing code on eve
 
 **Update phone** does it all in one click:
 
-1. If the sources changed (or the phone already has the published build), it runs `gradlew publishUpdate` in the app's project folder (default `%USERPROFILE%\Projects\ToDo` and `...\BudgetSync`, changeable on the card). That builds the signed APK and writes `app.apk` and `version.json` to `%LOCALAPPDATA%\ToDoDesk\update\todo` or `%LOCALAPPDATA%\BudgetSync\update`. The build log streams into the card.
+1. If the sources changed (or the phone already has the published build), it runs `gradlew publishUpdate` in the app's project folder (default `%USERPROFILE%\Projects\ToDo` and `...\BudgetSync`, changeable on the card). That builds the signed APK and writes `app.apk` and `version.json` to `%LOCALAPPDATA%\BaseCamp\update\todo` or `%LOCALAPPDATA%\BudgetSync\update`. The build log streams into the card.
 2. It offers that build to the phone. The laptop cannot call the phone, so the offer rides on the answer to the phone's next sync (`update` in the reply). Open the app on the phone to sync at once.
 3. The phone downloads the APK from `/api/<app>/app/apk`, checks that it is a newer build of itself, and installs it with Android's package installer, keeping all its data. On Android 12+ this needs no tap once the app has updated itself one time. Before that, Android shows its install dialog (or an "Update ready" notification when the app is not on screen). Right after the update the app syncs, and the card turns "Up to date".
 
 Both apps set `versionCode` to the minutes since 2026-01-01 at build time, so every build is newer than the last, and the code tells when a build was made.
 
 **First time only:** phone apps older than this feature do not report their version and ignore offers. Install the next build by hand once (`ToDo.apk` / `BudgetTracker.apk` in each project folder, or Budget's "Check for update"), and allow "Install unknown apps" for the app when Android asks. Builds need JDK 17 (`JAVA_HOME`) and the Android SDK on this PC.
+
+## Install and update BaseCamp
+
+**Install (once):** double-click `install.cmd` in the project folder. It builds the app and installs it for your user, no admin rights needed, in `%LOCALAPPDATA%\Programs\BaseCamp`. It adds a Start menu shortcut and a desktop shortcut, then starts the app. Your data stays in `%LOCALAPPDATA%\BaseCamp`, separate from the program.
+
+**Update:** in **Settings → App updates**, the **BaseCamp (this PC)** card compares the running build with the project's sources. When they changed, **Update BaseCamp** runs `gradlew createDistributable`, closes the app, swaps in the new files and starts it again by itself. A running Windows program cannot replace its own files, so this restart is the only interruption. The copy you update must be the installed one: a copy started from the build folder is told to run `install.cmd` first. The install log is `%LOCALAPPDATA%\BaseCamp\install.log`.
+
+**Uninstall:** `powershell -ExecutionPolicy Bypass -File src\main\resources\install.ps1 -Source . -Uninstall` removes the program and its shortcuts and keeps your data.
 
 ## Run and build
 
@@ -46,10 +56,10 @@ Needs JDK 17.
 ```
 ./gradlew run                    # run from source
 ./gradlew test                   # unit tests
-./gradlew createDistributable    # app folder with ToDoDesk.exe, no installer needed
+./gradlew createDistributable    # app folder with BaseCamp.exe, no installer needed
 ```
 
-The packaged app is written to `build/compose/binaries/main/app/ToDoDesk/`. Data is kept in `%LOCALAPPDATA%\ToDoDesk`.
+The packaged app is written to `build/compose/binaries/main/app/BaseCamp/`. Data is kept in `%LOCALAPPDATA%\BaseCamp`.
 
 ## The contract with the phone app
 
@@ -66,6 +76,6 @@ The phone's copies live in `../ToDo/app/src/main/java/com/bido/todo/`. **They ar
 
 | Path | What |
 |---|---|
-| `src/main/kotlin/com/bido/tododesk/` | the app: `Main.kt`, screens, `AppState`, `SyncServer`, `Analysis`, `MemoryWriter`, `Storage` |
+| `src/main/kotlin/com/bido/basecamp/` | the app: `Main.kt`, screens, `AppState`, `SyncServer`, `Analysis`, `MemoryWriter`, `Storage` |
 | `src/test/kotlin/` | tests for the analysis, the server's code check, saving, and the snapshot format |
 | `icon.ico` | Windows icon |
