@@ -80,7 +80,7 @@ private fun Brand(compact: Boolean) {
         if (!compact) {
             Column(Modifier.padding(start = 12.dp)) {
                 Text("ToDoDesk", fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                Subtle("Projects dashboard", size = 11)
+                Subtle("Projects Dashboard", size = 11)
             }
         }
     }
@@ -139,7 +139,7 @@ private fun ThemeSwitch(app: AppState, compact: Boolean) {
         ThemeChoice.LIGHT -> Triple(Icons.Filled.LightMode, "Theme: light", ThemeChoice.DARK)
         ThemeChoice.DARK -> Triple(Icons.Filled.DarkMode, "Theme: dark", ThemeChoice.SYSTEM)
     }
-    NavRow(label, icon, false, MaterialTheme.colorScheme.primary, compact, { app.setTheme(next) }, hint = "click to change")
+    NavRow(label, icon, false, MaterialTheme.colorScheme.primary, compact, { app.setTheme(next) }, hint = "Click to change")
 }
 
 /** The left menu: Home, one group per project with its pages nested underneath, then Settings, status and theme. */

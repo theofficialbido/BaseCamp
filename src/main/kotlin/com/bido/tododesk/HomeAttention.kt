@@ -36,7 +36,7 @@ fun attentionItems(app: AppState, limit: Int = 5): List<Attention> {
             val pct = (it.percent * 100).toInt()
             out += Attention(
                 it.name + (if (it.status == "OVER") " is over plan" else " is close to its plan") +
-                    " (" + pct + " pct of " + money(it.planned) + ")",
+                    " (" + pct + "% of " + money(it.planned) + ")",
                 statusColor(it.status), Page.BUDGET, 0,
             )
         }

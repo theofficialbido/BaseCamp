@@ -59,7 +59,7 @@ fun ActivityPanel(app: AppState) {
             Column(Modifier.weight(1f)) {
                 SectionTitle("Activity")
                 Subtle(
-                    "Last " + range + " days: " + perDay.sumOf { it.size } + " tasks done" +
+                    "Last " + range + " days: " + plural(perDay.sumOf { it.size }, "task") + " done" +
                         (spend?.let { ", " + money(it.sumOf { d -> d.spent }) + " spent" } ?: ""),
                     size = 13,
                 )
@@ -76,7 +76,7 @@ fun ActivityPanel(app: AppState) {
                     GroupedBarChart(
                         labels, listOf(Series(if (todoMode == 0) "Tasks done" else "Hours done", Teal, todoValues)),
                         height = ChartHeight, labelEvery = every,
-                        tipFormat = { if (todoMode == 0) it.toInt().toString() + " tasks" else String.format(Locale.US, "%.1fh", it) },
+                        tipFormat = { if (todoMode == 0) plural(it.toInt(), "task") else String.format(Locale.US, "%.1fh", it) },
                         emptyText = "Finish a task and it shows up here.", hoverIndex = hover, onHover = { hover = it },
                     )
                 }

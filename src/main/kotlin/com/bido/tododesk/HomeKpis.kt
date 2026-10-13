@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.bido.tododesk.budget.money
+import com.bido.tododesk.budget.moneyWhole
 
 /** The top row of Home: five numbers, each one a shortcut to the page that explains it. */
 @Composable
@@ -21,30 +22,30 @@ fun HomeKpis(app: AppState, nav: Nav) {
         StatTile(
             "Tasks today", if (app.snapshot == null) "-" else done.toString() + " / " + due.size,
             tile(Modifier.weight(1f)) { nav.go(Page.TASKS, 0) },
-            hint = if (due.isEmpty()) "nothing scheduled" else "done so far",
+            hint = if (due.isEmpty()) "Nothing scheduled" else "Done so far",
             tone = if (due.isNotEmpty() && done == due.size) Good else null,
         )
         StatTile(
             "This week",
-            w?.let { if (it.plannedMinutes > 0) (100 * it.doneMinutes / it.plannedMinutes).toString() + " pct" else "-" } ?: "-",
+            w?.let { if (it.plannedMinutes > 0) (100 * it.doneMinutes / it.plannedMinutes).toString() + "%" else "-" } ?: "-",
             tile(Modifier.weight(1f)) { nav.go(Page.TASKS, 0) },
-            hint = w?.let { formatMinutes(it.doneMinutes) + " of " + formatMinutes(it.plannedMinutes) } ?: "no plan hours",
+            hint = w?.let { formatMinutes(it.doneMinutes) + " of " + formatMinutes(it.plannedMinutes) } ?: "No plan hours",
         )
         StatTile(
             "Overdue", a.overdueTasks.size.toString(), tile(Modifier.weight(1f)) { nav.go(Page.TASKS, 0) },
-            hint = formatMinutes(a.overdueMinutes) + " of work",
+            hint = if (a.overdueMinutes == 0) "No overdue work" else formatMinutes(a.overdueMinutes) + " of work",
             tone = if (a.overdueTasks.isEmpty()) null else a.status.color(),
         )
         StatTile(
             "Left to spend", b?.let { money(it.forecast.leftToSpend) } ?: "-",
             tile(Modifier.weight(1f)) { nav.go(Page.BUDGET, 0) },
-            hint = b?.let { it.forecast.daysLeft.toString() + " days left" } ?: "no budget data",
+            hint = b?.let { plural(it.forecast.daysLeft, "day") + " left" } ?: "No budget data",
             tone = if (b != null && b.forecast.leftToSpend < 0) Bad else null,
         )
         StatTile(
             "Spent today", b?.let { money(it.spentToday) } ?: "-",
             tile(Modifier.weight(1f)) { nav.go(Page.BUDGET, 2) },
-            hint = b?.let { "safe per day " + money(it.forecast.safePerDay) } ?: "no data",
+            hint = b?.let { "Safe per day: " + moneyWhole(it.forecast.safePerDay, down = true) } ?: "No budget data",
         )
     }
 }

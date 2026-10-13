@@ -44,7 +44,7 @@ fun SettingsScreen(app: AppState) {
         GradientHeader {
             Column {
                 Text("Settings", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                Text("Phone and BudgetSync connections, Claude memory and appearance.", color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp)
+                Text("Phone connection, phone app updates, the budget workbook, Claude memory and appearance.", color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp)
             }
         }
         Column(
@@ -112,7 +112,7 @@ fun SettingsScreen(app: AppState) {
             Panel(Modifier.fillMaxWidth()) {
                 SectionTitle("Budget workbook")
                 Subtle(
-                    "The Budget.xlsx that the Budget phone app writes into through this app. " +
+                    "The Budget.xlsx that the Budget Tracker phone app writes into through this app. " +
                         "Close it in Excel when syncing, or the sync waits until it is free.",
                 )
                 Text(
@@ -136,7 +136,7 @@ fun SettingsScreen(app: AppState) {
                 Subtle(
                     "A folder of plain Markdown, JSON and CSV files that is rewritten after every sync, review and " +
                         "portfolio change. Claude Code, Claude Desktop or any other tool can read it in future " +
-                        "projects to know what you have learned, built and still need to practise. " +
+                        "projects to know what you have learned, built and still need to practice. " +
                         "Nothing is uploaded: you decide when Claude sees it.",
                 )
                 Text(

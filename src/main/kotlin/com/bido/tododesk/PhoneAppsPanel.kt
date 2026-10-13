@@ -62,7 +62,7 @@ fun PhoneAppsPanel(app: AppState) {
     Panel(Modifier.fillMaxWidth()) {
         SectionTitle("Phone apps")
         Subtle(
-            "Update phone builds the app from its project folder if anything changed, then hands the new version to the " +
+            "\"Update phone\" builds the app from its project folder if anything changed, then hands the new version to the " +
                 "phone on its next sync. The phone downloads it from this PC and installs it, keeping all its data.",
         )
         PhoneApp.values().forEach { a ->
@@ -88,17 +88,17 @@ private fun PhoneAppCard(app: AppState, a: PhoneApp, i: PhoneAppInfo) {
         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
             Column {
                 Subtle("On the phone", size = 12)
-                Text(i.phone?.build?.label ?: "not reported yet", fontFamily = FontFamily.Monospace, fontSize = 14.sp)
-                i.phone?.let { Subtle("built " + whenText(it.build.builtAt) + ", seen " + ago(it.seenAt), size = 12) }
+                Text(i.phone?.build?.label ?: "Not reported yet", fontFamily = FontFamily.Monospace, fontSize = 14.sp)
+                i.phone?.let { Subtle("Built " + whenText(it.build.builtAt) + ", seen " + ago(it.seenAt), size = 12) }
             }
             Column {
                 Subtle("Ready on this PC", size = 12)
-                Text(i.published?.label ?: "nothing built yet", fontFamily = FontFamily.Monospace, fontSize = 14.sp)
-                i.published?.let { Subtle("built " + whenText(it.builtAt), size = 12) }
+                Text(i.published?.label ?: "Nothing built yet", fontFamily = FontFamily.Monospace, fontSize = 14.sp)
+                i.published?.let { Subtle("Built " + whenText(it.builtAt), size = 12) }
             }
             Column {
                 Subtle("Source last changed", size = 12)
-                Text(i.sourceChangedAt?.let(::whenText) ?: "project not found", fontSize = 14.sp, color = if (i.sourceChangedAt == null) Warn else MaterialTheme.colorScheme.onSurface)
+                Text(i.sourceChangedAt?.let(::whenText) ?: "Project not found", fontSize = 14.sp, color = if (i.sourceChangedAt == null) Warn else MaterialTheme.colorScheme.onSurface)
             }
         }
         if (status == UpdateStatus.NEVER_REPORTED) {

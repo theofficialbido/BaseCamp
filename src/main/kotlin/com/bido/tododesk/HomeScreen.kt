@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bido.tododesk.budget.BudgetCalc
 import com.bido.tododesk.budget.money
+import com.bido.tododesk.budget.moneyWhole
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -93,7 +94,7 @@ fun HomeScreen(app: AppState, nav: Nav) {
     }
 }
 
-/** A whole-card button: coloured top edge, title, content and a footer that says where it leads. */
+/** A whole-card button: colored top edge, title, content and a footer that says where it leads. */
 @Composable
 private fun ProjectCard(
     title: String, accent: List<Color>, footer: String, onClick: () -> Unit, modifier: Modifier,
@@ -150,9 +151,9 @@ private fun TodoCard(app: AppState, nav: Nav, modifier: Modifier) {
             Subtle("No plan hours scheduled this week.", size = 14)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            MiniStat("Complete", a.percentDone.toString() + " pct", Modifier.weight(1f))
+            MiniStat("Complete", a.percentDone.toString() + "%", Modifier.weight(1f))
             MiniStat(
-                "Overdue", a.overdueTasks.size.toString() + " tasks", Modifier.weight(1f),
+                "Overdue", plural(a.overdueTasks.size, "task"), Modifier.weight(1f),
                 tone = if (a.overdueTasks.isEmpty()) null else a.status.color(),
             )
             MiniStat(
@@ -176,7 +177,7 @@ private fun TodoCard(app: AppState, nav: Nav, modifier: Modifier) {
         if (trend.size >= 2) {
             Column {
                 Subtle("Hours done, last ${trend.size} weeks", size = 12)
-                Sparkline(trend, Teal, description = "Hours done per week, last weeks")
+                Sparkline(trend, Teal, description = "Hours done per week, recent weeks")
             }
         }
     }
@@ -213,7 +214,7 @@ private fun BudgetCard(app: AppState, nav: Nav, modifier: Modifier) {
         Bar(if (t.planned > 0) (t.actual / t.planned).toFloat() else 0f, statusColor(t.status))
         Subtle("Spent " + money(t.actual) + " of " + money(t.planned) + " planned", size = 13)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            MiniStat("Safe per day", money(f.safePerDay), Modifier.weight(1f))
+            MiniStat("Safe per day", moneyWhole(f.safePerDay, down = true), Modifier.weight(1f))
             MiniStat("Income", money(b.summary.incomeReceived), Modifier.weight(1f))
             MiniStat("Days left", f.daysLeft.toString(), Modifier.weight(1f))
         }

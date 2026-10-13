@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.sp
 import com.bido.tododesk.budget.BudgetCalc
 import com.bido.tododesk.budget.CategorySummary
 import com.bido.tododesk.budget.money
+import com.bido.tododesk.budget.moneyWhole
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -89,7 +90,7 @@ internal fun BudgetStatusBanner(app: AppState, nav: Nav) {
 private fun BudgetOverview(app: AppState, nav: Nav) {
     val a = app.budgetAnalysis
     ScreenColumn {
-        BudgetHeader(app, "Budget", a?.let { monthTitle(it.month) } ?: "BudgetSync")
+        BudgetHeader(app, "Budget", a?.let { monthTitle(it.month) } ?: "Budget Tracker")
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -115,19 +116,19 @@ private fun BudgetOverview(app: AppState, nav: Nav) {
             TileRow {
                 StatTile(
                     "Left to spend", money(f.leftToSpend), Modifier.weight(1f),
-                    hint = if (a.summary.carriedIn != 0.0) "incl. " + money(a.summary.carriedIn) + " carried in" else "this month",
+                    hint = if (a.summary.carriedIn != 0.0) "Incl. " + money(a.summary.carriedIn) + " carried in" else "This month",
                     tone = if (f.leftToSpend < 0) Bad else null,
                 )
                 StatTile(
-                    "Spent", money(total.actual), Modifier.weight(1f), hint = "of " + money(total.planned) + " planned",
+                    "Spent", money(total.actual), Modifier.weight(1f), hint = "Out of " + money(total.planned) + " planned",
                     tone = statusColor(total.status).takeIf { total.status != "OK" },
                 )
-                StatTile("Income received", money(a.summary.incomeReceived), Modifier.weight(1f), hint = "this month")
-                StatTile("Safe per day", money(f.safePerDay), Modifier.weight(1f), hint = f.daysLeft.toString() + " days left")
+                StatTile("Income received", money(a.summary.incomeReceived), Modifier.weight(1f), hint = "This month")
+                StatTile("Safe per day", moneyWhole(f.safePerDay, down = true), Modifier.weight(1f), hint = plural(f.daysLeft, "day") + " left")
                 val p = f.projectedTotal
                 StatTile(
-                    "Month-end projection", p?.let { money(it) } ?: "-", Modifier.weight(1f),
-                    hint = if (p == null) "needs " + BudgetCalc.MIN_DAYS_FOR_PROJECTION + " days of data" else "plan " + money(f.plannedTotal),
+                    "Month-end projection", p?.let { moneyWhole(it) } ?: "-", Modifier.weight(1f),
+                    hint = if (p == null) "Needs " + plural(BudgetCalc.MIN_DAYS_FOR_PROJECTION, "day") + " of data" else "Plan: " + money(f.plannedTotal),
                     tone = if (p != null && p > f.plannedTotal) Bad else null,
                 )
             }
@@ -137,7 +138,7 @@ private fun BudgetOverview(app: AppState, nav: Nav) {
                     SectionTitle("On pace to go over plan")
                     f.atRisk.forEach {
                         Text(
-                            it.name + ": " + money(it.projected) + " projected against " + money(it.planned) + " planned",
+                            it.name + ": " + moneyWhole(it.projected) + " projected against " + money(it.planned) + " planned",
                             color = Warn, fontWeight = FontWeight.Medium, modifier = Modifier.padding(vertical = 3.dp),
                         )
                     }
@@ -166,7 +167,7 @@ private fun CategoriesPanel(categories: List<CategorySummary>) {
             },
             emptyText = "No categories in the workbook yet.",
         )
-        Subtle("The dark tick marks the plan. Colour and the label both show the status.", Modifier.padding(top = 10.dp), 12)
+        Subtle("The dark tick marks the plan. Color and the label both show the status.", Modifier.padding(top = 10.dp), 12)
     }
 }
 

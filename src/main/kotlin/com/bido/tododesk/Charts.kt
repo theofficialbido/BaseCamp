@@ -45,7 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 
-/** Categorical colours, in a fixed order so a category keeps its colour across charts. */
+/** Categorical colors, in a fixed order so a category keeps its color across charts. */
 val ChartPalette = listOf(
     Color(0xFF4553C4), Color(0xFF00897B), Color(0xFFD99A1E), Color(0xFFD64545),
     Color(0xFF8E5BD1), Color(0xFF2E9E6B), Color(0xFFE0782B), Color(0xFF3A8FD6),
@@ -272,7 +272,7 @@ fun LineChart(
     }
 }
 
-/** Share of a total as a ring with a centre label, and a legend that carries the exact values. */
+/** Share of a total as a ring with a center label, and a legend that carries the exact values. */
 @Composable
 fun DonutChart(
     slices: List<Pair<String, Double>>, centerLabel: String, modifier: Modifier = Modifier,
@@ -303,7 +303,7 @@ fun DonutChart(
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(centerLabel, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Subtle("total", size = 11)
+                Subtle("Total", size = 11)
             }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -312,7 +312,7 @@ fun DonutChart(
                     Canvas(Modifier.size(10.dp)) { drawCircle(colors[i]) }
                     Text(name, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp).weight(1f))
                     Text(format(v), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    Subtle((100 * v / total).toInt().toString() + " pct", modifier = Modifier.padding(start = 10.dp), size = 12)
+                    Subtle((100 * v / total).toInt().toString() + "%", modifier = Modifier.padding(start = 10.dp), size = 12)
                 }
             }
         }

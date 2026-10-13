@@ -130,7 +130,7 @@ private fun ClosingsPanel(a: com.bido.tododesk.budget.BudgetAnalysis) {
             Row(Modifier.padding(vertical = 4.dp)) {
                 Text(monthTitle(c.month), fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                 Subtle(
-                    if (c.reset) "Started at 0  -  invested " + money(c.invested) + ", treated " + money(c.splurged) else "Carried over",
+                    if (c.reset) "Started at 0  ·  invested " + money(c.invested) + ", treated " + money(c.splurged) else "Carried over",
                     size = 13,
                 )
             }
@@ -186,7 +186,7 @@ internal fun BudgetTransactions(app: AppState, nav: Nav) {
         val spent = rows.filter { !it.isIncome }.sumOf { it.amount }
         val income = rows.filter { it.isIncome }.sumOf { it.amount }
         Subtle(
-            rows.size.toString() + " entries  -  spent " + money(spent) + "  -  income " + money(income),
+            plural(rows.size, "entry", "entries") + "  ·  spent " + money(spent) + "  ·  income " + money(income),
             Modifier.padding(horizontal = 24.dp, vertical = 10.dp), 13,
         )
         Row(

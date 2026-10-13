@@ -44,7 +44,7 @@ object MemoryWriter {
         "Read ${File(dir, "CLAUDE.md").path} and the files it points to. " +
             "That folder is my learning and progress memory (study plan, progress, weekly reviews, portfolio). " +
             "Use it as background for this project: tell me which of my skills and projects are relevant here, " +
-            "and what I should still practise."
+            "and what I should still practice."
 
     private fun claudeMd(s: SyncSnapshot?): String = buildString {
         appendLine("# Memory folder: study progress and portfolio")

@@ -32,6 +32,9 @@ private val ShortFmt = DateTimeFormatter.ofPattern("d MMM")
 fun fmtDay(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).format(DayFmt)
 fun fmtShort(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).format(ShortFmt)
 
+/** "1 task", "3 tasks": a count with its noun, singular when the count is 1. */
+fun plural(n: Number, word: String, many: String = word + "s"): String = n.toString() + " " + if (n.toLong() == 1L) word else many
+
 /** "2 hours ago", "3 days ago": how stale the phone's data is. */
 fun ago(millis: Long, now: Long = System.currentTimeMillis()): String {
     val min = ((now - millis) / 60_000).coerceAtLeast(0)
@@ -39,7 +42,7 @@ fun ago(millis: Long, now: Long = System.currentTimeMillis()): String {
         min < 1 -> "just now"
         min < 60 -> "$min min ago"
         min < 60 * 24 -> "${min / 60} h ago"
-        else -> "${min / (60 * 24)} days ago"
+        else -> plural(min / (60 * 24), "day") + " ago"
     }
 }
 
@@ -89,7 +92,7 @@ fun DashboardScreen(app: AppState, onOpenSettings: () -> Unit) {
                             "them in the phone app under Plan screen, Laptop sync.",
                     )
                     androidx.compose.material3.Button(onClick = onOpenSettings, modifier = Modifier.padding(top = 12.dp)) {
-                        Text("Open settings")
+                        Text("Open Settings")
                     }
                 }
                 a.status == TrackStatus.NO_PLAN -> Panel(Modifier.fillMaxWidth()) {
@@ -127,7 +130,7 @@ fun DashboardScreen(app: AppState, onOpenSettings: () -> Unit) {
 private fun BehindCard(a: Analysis) {
     Panel(Modifier.fillMaxWidth()) {
         Text(
-            "${a.overdueTasks.size} overdue tasks, ${formatMinutes(a.overdueMinutes)} of work",
+            plural(a.overdueTasks.size, "overdue task") + ", ${formatMinutes(a.overdueMinutes)} of work",
             color = a.status.color(), fontWeight = FontWeight.Bold, fontSize = 18.sp,
         )
         Subtle(

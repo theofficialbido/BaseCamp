@@ -34,7 +34,7 @@ import com.bido.tododesk.budget.BudgetFetch
 val BudgetGradient = listOf(Teal, Good)
 val NeutralGrey = Color(0xFF7C8294)
 
-/** How fresh a data source is, shown as a coloured dot and a word (never colour alone). */
+/** How fresh a data source is, shown as a colored dot and a word (never color alone). */
 enum class Freshness(val word: String) {
     LIVE("Live"), STALE("Stale"), OFFLINE("Offline"), WAITING("Waiting");
 
@@ -78,7 +78,7 @@ fun SourceChip(name: String, freshness: Freshness, detail: String?, modifier: Mo
     ) {
         Box(Modifier.size(9.dp).background(freshness.color(), CircleShape))
         Text(
-            name + "  " + freshness.word + (detail?.let { "  -  $it" } ?: ""),
+            name + "  " + freshness.word + (detail?.let { "  ·  $it" } ?: ""),
             color = Color(0xFF1B1F2A), fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(start = 8.dp),
         )
@@ -121,7 +121,7 @@ fun EmptyState(title: String, body: String, actionLabel: String? = null, onActio
     }
 }
 
-/** A coloured notice strip, for offline and stale data. */
+/** A colored notice strip, for offline and stale data. */
 @Composable
 fun Banner(title: String, body: String, tone: Color, action: (@Composable () -> Unit)? = null) {
     Row(
