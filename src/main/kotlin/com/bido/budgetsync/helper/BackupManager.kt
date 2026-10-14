@@ -55,14 +55,24 @@ class BackupManager(
         all.take((all.size - keep).coerceAtLeast(0)).forEach { runCatching { Files.deleteIfExists(it) } }
     }
 
-    /** Checks now and then in the background for as long as the helper runs. */
+    @Volatile private var thread: Thread? = null
+
+    /** Checks now and then in the background until [stop] is called or the helper exits. */
     fun startSchedule() {
-        Thread({
-            Thread.sleep(15_000)   // let the helper finish starting first
-            while (true) {
-                runCatching { runIfNeeded()?.let { println("Backup saved: $it") } }
-                Thread.sleep(Duration.ofHours(3).toMillis())
+        thread = Thread({
+            try {
+                Thread.sleep(15_000)   // let the helper finish starting first
+                while (!Thread.currentThread().isInterrupted) {
+                    runCatching { runIfNeeded()?.let { println("Backup saved: $it") } }
+                    Thread.sleep(Duration.ofHours(3).toMillis())
+                }
+            } catch (_: InterruptedException) {
             }
         }, "backup").apply { isDaemon = true; start() }
+    }
+
+    fun stop() {
+        thread?.interrupt()
+        thread = null
     }
 }

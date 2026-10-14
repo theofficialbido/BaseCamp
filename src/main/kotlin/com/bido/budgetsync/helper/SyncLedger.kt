@@ -15,9 +15,16 @@ class SyncLedger(private val file: Path) {
 
     init {
         if (Files.exists(file)) {
-            mapper.readTree(file.toFile()).fields().forEach { (id, v) ->
-                slots[id] = if (v.isInt) Slot("Log", v.asInt())
-                else v.asText().split(":").let { Slot(it[0], it[1].toInt()) }
+            try {
+                mapper.readTree(file.toFile())?.fields()?.forEach { (id, v) ->
+                    val slot = if (v.isInt) Slot("Log", v.asInt())
+                    else v.asText().split(":").takeIf { it.size == 2 }?.let { p -> p[1].toIntOrNull()?.let { Slot(p[0], it) } }
+                    if (slot != null) slots[id] = slot
+                }
+            } catch (e: Exception) {
+                // A damaged ledger must not stop the app starting: keep a copy for inspection and start empty.
+                runCatching { Files.copy(file, file.resolveSibling(file.fileName.toString() + ".corrupt"), StandardCopyOption.REPLACE_EXISTING) }
+                slots.clear()
             }
         }
     }

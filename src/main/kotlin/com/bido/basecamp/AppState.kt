@@ -62,7 +62,7 @@ class AppState(
         budgetState?.let { BudgetCalc.analyze(it, LocalDate.ofEpochDay(today)) }
     }
 
-    private var budgetService = BudgetService(java.nio.file.Paths.get(settings.workbookPath), budgetDataDir)
+    private var budgetService = BudgetService(workbookPathOrDefault(settings.workbookPath), budgetDataDir)
 
     private val budgetPoller = Executors.newSingleThreadScheduledExecutor { r ->
         Thread(r, "basecamp-budget").apply { isDaemon = true }
@@ -91,7 +91,7 @@ class AppState(
         portfolio = PortfolioStore.load(dir)
         loadBudgetCache()
         if (autoPollBudget) startBudgetPolling()
-        if (autoPollBudget) budgetPoller.scheduleWithFixedDelay({ phoneUpdates.refreshAll(); desktopUpdate.refresh() }, 0, 2, TimeUnit.MINUTES)
+        if (autoPollBudget) budgetPoller.scheduleWithFixedDelay({ runCatching { phoneUpdates.refreshAll(); desktopUpdate.refresh() } }, 0, 2, TimeUnit.MINUTES)
         startServer()
     }
 
@@ -122,10 +122,13 @@ class AppState(
 
     fun shutdown() {
         server?.stop()
+        budgetService.stopBackups()
         budgetPoller.shutdownNow()
         mdns?.stop()
     }
 
+    /** Phone syncs arrive on several server threads; one at a time keeps the snapshot and history consistent. */
+    @Synchronized
     internal fun receive(s: SyncSnapshot) {
         writeAtomic(dir.snapshotFile, SyncJson.encode(s))
         today = LocalDate.now().toEpochDay()
@@ -135,7 +138,8 @@ class AppState(
         if (a.totalTasks > 0) {
             history = HistoryStore.upsert(dir, Analyzer.summary(a, LocalDate.ofEpochDay(today)))
         }
-        if (portfolio.isEmpty()) seedPortfolio(s)
+        // Seed once: a portfolio file that exists but is empty means the user removed everything on purpose.
+        if (portfolio.isEmpty() && !dir.portfolioFile.exists()) seedPortfolio(s)
         refreshMemory()
     }
 
@@ -196,7 +200,8 @@ class AppState(
     }
 
     private fun startBudgetPolling() {
-        budgetPoller.scheduleWithFixedDelay({ pollBudget() }, 0, 30, TimeUnit.SECONDS)
+        // A throw out of a scheduled task cancels it for good, so nothing may escape.
+        budgetPoller.scheduleWithFixedDelay({ runCatching { pollBudget() } }, 0, 30, TimeUnit.SECONDS)
     }
 
     /** Reads the workbook once, in this process; safe to call from any thread. */
@@ -229,9 +234,15 @@ class AppState(
     fun setWorkbookPath(path: String) {
         if (path == settings.workbookPath) return
         settings = settings.copy(workbookPath = path).also { it.save(dir) }
-        budgetService = BudgetService(java.nio.file.Paths.get(path), budgetDataDir)
+        val wasBackingUp = background && serverRunning
+        budgetService.stopBackups()
+        budgetService = BudgetService(workbookPathOrDefault(path), budgetDataDir)
+        if (wasBackingUp) budgetService.startBackups()
         refreshBudget()
     }
+
+    private fun workbookPathOrDefault(path: String): java.nio.file.Path =
+        runCatching { java.nio.file.Paths.get(path) }.getOrElse { java.nio.file.Paths.get(BudgetService.defaultWorkbook()) }
 
     // ---- reviews and portfolio ------------------------------------------------------------------------------
 

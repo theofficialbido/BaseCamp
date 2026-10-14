@@ -32,6 +32,11 @@ class BudgetService(val workbook: Path, val dataDir: Path) {
         }
     }
 
+    fun stopBackups() {
+        backups?.stop()
+        backups = null
+    }
+
     companion object {
         /** Where the budget helper has always kept its files: %LOCALAPPDATA%\BudgetSync. */
         fun defaultDataDir(): Path {

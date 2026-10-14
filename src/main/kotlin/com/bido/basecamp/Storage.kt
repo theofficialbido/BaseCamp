@@ -11,9 +11,14 @@ import java.security.SecureRandom
 /** Writes [text] to [file] via a temp file so a crash never leaves a half-written file behind. */
 fun writeAtomic(file: File, text: String) {
     file.parentFile?.mkdirs()
-    val tmp = File(file.parentFile, file.name + ".tmp")
-    tmp.writeText(text, StandardCharsets.UTF_8)
-    Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+    // A unique temp name, so two writers of the same file (overlapping phone syncs) never trip over each other's temp.
+    val tmp = File.createTempFile(file.name + ".", ".tmp", file.absoluteFile.parentFile)
+    try {
+        tmp.writeText(text, StandardCharsets.UTF_8)
+        Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+    } finally {
+        tmp.delete()
+    }
 }
 
 /** Everything the app keeps for itself lives under one folder (default %LOCALAPPDATA%\BaseCamp). */
@@ -139,12 +144,14 @@ data class DaySummary(
 object HistoryStore {
     fun load(dir: DataDir): List<DaySummary> {
         val arr = runCatching { JSONArray(dir.historyFile.readText()) }.getOrNull() ?: return emptyList()
-        return (0 until arr.length()).map {
-            val o = arr.getJSONObject(it)
-            DaySummary(
-                o.getString("date"), o.getInt("tasksDone"), o.getInt("tasksTotal"),
-                o.getInt("minutesDone"), o.getInt("minutesPlanned"), o.getInt("overdueMinutes"),
-            )
+        return (0 until arr.length()).mapNotNull {
+            runCatching {
+                val o = arr.getJSONObject(it)
+                DaySummary(
+                    o.getString("date"), o.getInt("tasksDone"), o.getInt("tasksTotal"),
+                    o.getInt("minutesDone"), o.getInt("minutesPlanned"), o.getInt("overdueMinutes"),
+                )
+            }.getOrNull()
         }.sortedBy { it.date }
     }
 

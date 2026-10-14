@@ -119,11 +119,8 @@ object BudgetCalc {
         }
         val totalPlanned = lines.sumOf { it.planned }
         val totalActual = lines.sumOf { it.actual }
-        val totalStatus = when {
-            totalActual > totalPlanned -> "OVER"
-            totalActual >= watch * totalPlanned -> "WATCH"
-            else -> "OK"
-        }
+        // Same rule as each category, so a total exactly on plan agrees with its lines (and 0 of 0 is OK, not WATCH).
+        val totalStatus = status(totalPlanned, totalActual, watch, over)
         val total = CategorySummary("Total", totalPlanned, totalActual, ratio(totalActual, totalPlanned), totalStatus)
         val income = inMonth.filter { it.isIncome }.sumOf { it.amount }
         val carried = openingFor(entries, closings, month)

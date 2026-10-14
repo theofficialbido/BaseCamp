@@ -43,6 +43,7 @@ class SyncServer(
     private val onSnapshot: (SyncSnapshot) -> Unit,
 ) {
     private var server: HttpServer? = null
+    private var pool: java.util.concurrent.ExecutorService? = null
 
     val boundPort: Int get() = server?.address?.port ?: port
     val running: Boolean get() = server != null
@@ -74,7 +75,9 @@ class SyncServer(
         }
         s.createContext("/api/todo/app") { ex -> handle(ex) { serveUpdateFile(ex, todoUpdateDir, "/api/todo") } }
         budget?.let { svc -> BudgetRoutes.register(s, "/api/budget", svc, ::handle, onBudgetChanged) { code, name -> phoneSync(PhoneApp.BUDGET, code, name) } }
-        s.executor = Executors.newFixedThreadPool(4) { r -> Thread(r, "sync-http").apply { isDaemon = true } }
+        val p = Executors.newFixedThreadPool(4) { r -> Thread(r, "sync-http").apply { isDaemon = true } }
+        pool = p
+        s.executor = p
         s.start()
         server = s
     }
@@ -82,6 +85,8 @@ class SyncServer(
     fun stop() {
         server?.stop(0)
         server = null
+        pool?.shutdownNow()
+        pool = null
     }
 
     private fun handle(ex: HttpExchange, block: () -> Unit) {
@@ -121,8 +126,8 @@ class SyncServer(
     }
 
     private fun err(ex: HttpExchange, code: Int, error: String, detail: String?) {
-        val d = (detail ?: "").replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ")
-        runCatching { reply(ex, code, """{"ok":false,"error":"$error","detail":"$d"}""") }
+        val body = org.json.JSONObject().put("ok", false).put("error", error).put("detail", detail ?: "")
+        runCatching { reply(ex, code, body.toString()) }
     }
 
     private fun reply(ex: HttpExchange, status: Int, json: String) = rawReply(ex, status, json)

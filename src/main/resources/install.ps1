@@ -37,7 +37,7 @@ try {
     }
     # The launcher and its Java process both run from the target; wait until nothing there is running.
     for ($i = 0; $i -lt 30; $i++) {
-        $running = @(Get-Process -Name BaseCamp -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($Target, 'OrdinalIgnoreCase') })
+        $running = @(Get-Process -Name BaseCamp -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($Target.TrimEnd('\') + '\', 'OrdinalIgnoreCase') })
         if ($running.Count -eq 0) { break }
         Start-Sleep -Milliseconds 500
     }

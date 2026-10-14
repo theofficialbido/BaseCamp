@@ -68,7 +68,7 @@ fun DashboardScreen(app: AppState, onOpenSettings: () -> Unit) {
                     }
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    HeaderStat("Hours done", "${a.doneMinutes / 60} / ${a.plannedMinutes / 60}", Modifier.weight(1f))
+                    HeaderStat("Hours done", "${formatMinutes(a.doneMinutes)} / ${formatMinutes(a.plannedMinutes)}", Modifier.weight(1f))
                     HeaderStat("Complete", "${a.percentDone}%", Modifier.weight(1f))
                     HeaderStat("Overdue", formatMinutes(a.overdueMinutes), Modifier.weight(1f))
                     HeaderStat(
