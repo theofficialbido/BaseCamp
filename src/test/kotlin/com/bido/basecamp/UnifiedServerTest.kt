@@ -41,14 +41,16 @@ class UnifiedServerTest {
 
     @AfterTest fun stop() { server?.stop() }
 
-    private fun send(url: String, method: String = "GET", body: String? = null, headers: Map<String, String> = emptyMap()): HttpResponse<String> {
+    /** Sends a request signed with [code] (unsigned when null), as the phone apps do. */
+    private fun send(
+        url: String, method: String = "GET", body: String? = null, code: String? = null,
+        headers: Map<String, String> = code?.let { RequestSigner.headers(it, method, URI(url).rawPath, body?.toByteArray()) }.orEmpty(),
+    ): HttpResponse<String> {
         val b = HttpRequest.newBuilder(URI(url))
         headers.forEach { (k, v) -> b.header(k, v) }
         b.method(method, if (body == null) HttpRequest.BodyPublishers.noBody() else HttpRequest.BodyPublishers.ofString(body))
         return http.send(b.build(), HttpResponse.BodyHandlers.ofString())
     }
-
-    private val bearer get() = mapOf("Authorization" to "Bearer $token")
 
     private fun todoBody() = SyncJson.encode(SyncSnapshot("Pixel", 1_000, today.toEpochDay(), 0, emptyList(), null))
 
@@ -68,48 +70,75 @@ class UnifiedServerTest {
     @Test
     fun oneCodeOpensBothFamiliesOfRoutes() {
         val base = start()
-        assertEquals(200, send("$base/api/ping", headers = bearer).statusCode())
-        assertEquals(200, send("$base/api/todo/sync", "POST", todoBody(), bearer).statusCode())
-        assertEquals(200, send("$base/api/budget/state", headers = bearer).statusCode())
-        // the code is compared ignoring case and dashes, and X-Token works like Bearer
-        assertEquals(200, send("$base/api/budget/state", headers = mapOf("X-Token" to "abcd-2345")).statusCode())
+        assertEquals(200, send("$base/api/ping", code = token).statusCode())
+        assertEquals(200, send("$base/api/todo/sync", "POST", todoBody(), code = token).statusCode())
+        assertEquals(200, send("$base/api/budget/state", code = token).statusCode())
+        // the code is signed ignoring case and dashes, as typed on the phone
+        assertEquals(200, send("$base/api/budget/state", code = "abcd-2345").statusCode())
     }
 
     @Test
     fun wrongOrMissingCodeIsRefusedEverywhere() {
         val base = start()
-        val wrong = mapOf("Authorization" to "Bearer WRONG123")
         assertEquals(401, send("$base/api/ping").statusCode())
-        assertEquals(401, send("$base/api/todo/sync", "POST", todoBody(), wrong).statusCode())
-        assertEquals(401, send("$base/api/budget/sync", "POST", budgetBody(), wrong).statusCode())
-        assertEquals(401, send("$base/api/budget/state", headers = wrong).statusCode())
+        assertEquals(401, send("$base/api/todo/sync", "POST", todoBody(), code = "WRONG123").statusCode())
+        assertEquals(401, send("$base/api/budget/sync", "POST", budgetBody(), code = "WRONG123").statusCode())
+        assertEquals(401, send("$base/api/budget/state", code = "WRONG123").statusCode())
+        // the plain code in a header, as before signed requests, is no longer enough
+        assertEquals(401, send("$base/api/budget/state", headers = mapOf("Authorization" to "Bearer $token", "X-Token" to token)).statusCode())
         assertTrue(todoSnapshots.isEmpty())
+    }
+
+    @Test
+    fun signedRepliesProveTheCodeAndCannotBeReplayed() {
+        val base = start()
+        val nonce = RequestSigner.newNonce()
+        val h = RequestSigner.headers(token, "GET", "/api/ping", null, nonce)
+        val first = send("$base/api/ping", headers = h)
+        assertEquals(200, first.statusCode())
+        assertTrue(RequestSigner.provesCode(first.headers().firstValue(RequestSigner.PROOF).orElse(null), token, nonce))
+        assertTrue(!RequestSigner.provesCode(first.headers().firstValue(RequestSigner.PROOF).orElse(null), "OTHERCODE", nonce))
+        // the same request again (a captured one, replayed) is refused
+        assertEquals(401, send("$base/api/ping", headers = h).statusCode())
+        // a body changed after signing is refused
+        val signedFor = RequestSigner.headers(token, "POST", "/api/todo/sync", todoBody().toByteArray())
+        assertEquals(401, send("$base/api/todo/sync", "POST", todoBody().replace("Pixel", "Other"), headers = signedFor).statusCode())
+        assertTrue(todoSnapshots.isEmpty())
+    }
+
+    @Test
+    fun aPhoneClockFarOffIsToldSo() {
+        val base = start()
+        val old = System.currentTimeMillis() - RequestSigner.MAX_SKEW_MS - 60_000
+        val r = send("$base/api/ping", headers = RequestSigner.headers(token, "GET", "/api/ping", null, time = old))
+        assertEquals(401, r.statusCode())
+        assertTrue(r.body().contains("\"clock\""))
     }
 
     @Test
     fun todoSnapshotIsHandedToTheApp() {
         val base = start()
-        assertEquals(200, send("$base/api/todo/sync", "POST", todoBody(), bearer).statusCode())
+        assertEquals(200, send("$base/api/todo/sync", "POST", todoBody(), code = token).statusCode())
         assertEquals("Pixel", todoSnapshots.single().device)
-        assertEquals(400, send("$base/api/todo/sync", "POST", "not json", bearer).statusCode())
+        assertEquals(400, send("$base/api/todo/sync", "POST", "not json", code = token).statusCode())
     }
 
     @Test
     fun budgetSnapshotLandsInTheWorkbookOnce() {
         val base = start()
-        val first = send("$base/api/budget/sync", "POST", budgetBody(), bearer)
+        val first = send("$base/api/budget/sync", "POST", budgetBody(), code = token)
         assertEquals(200, first.statusCode())
         assertEquals(1, budgetChanges)
         // sending the same snapshot again must not add the entry twice
-        assertEquals(200, send("$base/api/budget/sync", "POST", budgetBody(), bearer).statusCode())
-        val state = send("$base/api/budget/state", headers = bearer).body()
+        assertEquals(200, send("$base/api/budget/sync", "POST", budgetBody(), code = token).statusCode())
+        val state = send("$base/api/budget/state", code = token).body()
         assertEquals(1, Regex("Unified cafe").findAll(state).count())
     }
 
     @Test
     fun theOldRoutesAreGone() {
         val base = start()
-        assertEquals(404, send("$base/api/sync", "POST", todoBody(), bearer).statusCode())
-        assertEquals(404, send("$base/state", headers = bearer).statusCode())
+        assertEquals(404, send("$base/api/sync", "POST", todoBody(), code = token).statusCode())
+        assertEquals(404, send("$base/state", code = token).statusCode())
     }
 }

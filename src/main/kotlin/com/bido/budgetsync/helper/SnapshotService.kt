@@ -51,7 +51,7 @@ class SnapshotService(
 
         val plans = snapshot.plans.filter { !it.synced }
         val tookPlans = if (plans.isEmpty()) emptyList()
-        else book.setPlans(plans.map { PlanChange(it.name, it.planned) }).filter { it.status != "unknown" }.map { it.name }
+        else book.setPlans(plans.map { PlanChange(it.name, it.planned) }).filter { it.status == "updated" }.map { it.name }
 
         // entries the laptop cannot use (no amount, no id) are skipped, not allowed to fail the whole batch
         val entries = snapshot.entries.filter { !it.synced && it.id.isNotBlank() && it.amount.isFinite() && it.amount > 0 }

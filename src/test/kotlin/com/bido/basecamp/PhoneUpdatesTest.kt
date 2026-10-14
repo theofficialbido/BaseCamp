@@ -142,7 +142,7 @@ class PhoneUpdatesTest {
         val base = "http://127.0.0.1:" + s.boundPort
         val http = HttpClient.newHttpClient()
         fun post(path: String, body: String) = http.send(
-            HttpRequest.newBuilder(URI(base + path)).header("Authorization", "Bearer ABCD2345")
+            HttpRequest.newBuilder(URI(base + path)).signed("POST", path, body.toByteArray())
                 .POST(HttpRequest.BodyPublishers.ofString(body)).build(),
             HttpResponse.BodyHandlers.ofString(),
         ).body()
@@ -165,11 +165,15 @@ class PhoneUpdatesTest {
         assertEquals("1.10", ReceiptJson.decode(post("/api/budget/sync", budget)).update?.versionName)
 
         val apk = http.send(
-            HttpRequest.newBuilder(URI("$base/api/todo/app/apk")).header("Authorization", "Bearer ABCD2345").build(),
+            HttpRequest.newBuilder(URI("$base/api/todo/app/apk")).signed("GET", "/api/todo/app/apk", null).build(),
             HttpResponse.BodyHandlers.ofByteArray(),
         )
         assertEquals(200, apk.statusCode())
         assertEquals(File(publish.getValue(PhoneApp.TODO), "app.apk").readBytes().toList(), apk.body().toList())
+    }
+
+    private fun HttpRequest.Builder.signed(method: String, path: String, body: ByteArray?) = apply {
+        RequestSigner.headers("ABCD2345", method, path, body).forEach { (k, v) -> header(k, v) }
     }
 
     @Test fun versionFieldsRoundTripAndOldJsonStillDecodes() {

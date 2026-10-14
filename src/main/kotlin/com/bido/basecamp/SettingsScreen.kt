@@ -54,7 +54,7 @@ fun SettingsScreen(app: AppState) {
             Panel(Modifier.fillMaxWidth()) {
                 SectionTitle("Phone connection (ToDo and Budget apps)")
                 Subtle(
-                    "Enter the same address, port and code in both phone apps: ToDo (Plan screen, Laptop sync) and Budget Tracker (Settings). " +
+                    "Enter the same address, port and code in both phone apps: ToDo and Budget Tracker (Settings in each). " +
                         "Both devices must be on the same Wi-Fi.",
                 )
                 Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
@@ -69,11 +69,11 @@ fun SettingsScreen(app: AppState) {
                     }
                     Column {
                         Subtle("Pairing code", size = 12)
-                        Text(app.settings.token, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)
+                        Text(AppSettings.display(app.settings.token), fontSize = 20.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)
                     }
                 }
                 Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedButton(onClick = { clipboard.setText(AnnotatedString(app.settings.token)); copied = "Code copied" }) { Text("Copy code") }
+                    OutlinedButton(onClick = { clipboard.setText(AnnotatedString(AppSettings.display(app.settings.token))); copied = "Code copied" }) { Text("Copy code") }
                     OutlinedButton(onClick = { app.regenerateToken(); copied = "New code created. Enter it on the phone." }) { Text("New code") }
                     copied?.let { Subtle(it) }
                 }

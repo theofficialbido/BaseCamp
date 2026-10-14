@@ -444,9 +444,31 @@ class BudgetWorkbookTest {
     }
 
     @Test
-    fun reportsFullWhenLogHasNoRoom() {
+    fun aFullLogGrowsAndKeepsCountingEverything() {
         fixture()
+        // the fixture's Log holds rows 2..1000 with row 2 used: 998 entries fill it, the 999th goes past row 1000
         val many = (1..999).map { expense("x$it", amount = 1.0) }
-        assertFailsWith<FullException> { book.append(many, ledger) }
+        val results = book.append(many, ledger)
+        assertEquals(999, results.count { it.status == "added" })
+        assertEquals(1001, results.maxOf { it.row })
+        WorkbookFactory.create(xlsx.toFile()).use { wb ->
+            val f = wb.getSheet("Tracker").getRow(5).getCell(2).cellFormula   // Breakfast's actual
+            assertEquals(false, f.contains("\$1000"), f)
+            assertEquals(true, f.contains("\$5000"), f)
+        }
+        // every one of them is counted, including the one past row 1000
+        assertEquals(999.0, book.readState().tracker.single { it.category == "Breakfast" }.actual)
+        // a backup was made before the workbook was widened
+        assertEquals(true, Files.list(dir.resolve("backups")).use { s -> s.anyMatch { it.fileName.toString().startsWith("Budget-before-upgrade-") } })
+    }
+
+    @Test
+    fun moreCategoriesGrowsPastFifty() {
+        fixture()
+        val names = (1..60).map { NewCategory("Extra $it", 10.0) }
+        assertEquals(60, book.addCategories(names).count { it.status == "added" })
+        val extras = book.readState().extras
+        assertEquals(60, extras.size)
+        assertEquals(600.0, extras.sumOf { it.planned })
     }
 }

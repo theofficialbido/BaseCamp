@@ -70,13 +70,24 @@ class BudgetWorkbook(private val path: Path, private val dataDir: Path) {
         private const val CLOSING_ROWS = 600
         const val EXTRA_SHEET = "More categories"   // categories added from the phone: name, planned, then live actual/status
         const val EXTRA_FIRST = 2
-        const val EXTRA_LAST = 51                    // room for 50 extra categories
+        const val EXTRA_LAST = 51                    // room for 50 extra categories at first; grows by EXTRA_GROW when full
+        private const val EXTRA_GROW = 50
+        private const val EXTRA_MAX = 1001
         private const val EXTRA_REF = "'More categories'!"
-        private const val MONTH_OF_LOG =
-            "Log!\$A\$2:\$A\$1000,\">=\"&Tracker!\$B\$2,Log!\$A\$2:\$A\$1000,\"<\"&EDATE(Tracker!\$B\$2,1)"
-        const val INCOME_FORMULA =
-            "SUMIFS(Income!\$C\$2:\$C\$1000,Income!\$A\$2:\$A\$1000,\">=\"&\$B\$2,Income!\$A\$2:\$A\$1000,\"<\"&EDATE(\$B\$2,1))"
+        /** Log and Income start with rows 2..1000; when one fills, every range over them is widened by this much. */
+        private const val GROW_BY = 4000
+        private const val MAX_ROWS = 49_000
+        /** A range over Log or Income rows from 2, e.g. Log!$D$2:$D$1000; group 2 is its last row. */
+        private val ENTRY_RANGE = Regex("""('?(?:Log|Income)'?!\$?[A-Z]{1,3}\$?2:\$?[A-Z]{1,3}\$?)(\d+)""")
     }
+
+    /** The last row the workbook's formulas count on Log and Income (1000, or more once it has grown). Set on every open. */
+    private var cap = LAST_ROW
+
+    private val monthOfLog
+        get() = "Log!\$A\$2:\$A$$cap,\">=\"&Tracker!\$B\$2,Log!\$A\$2:\$A$$cap,\"<\"&EDATE(Tracker!\$B\$2,1)"
+    private val incomeFormula
+        get() = "SUMIFS(Income!\$C\$2:\$C$$cap,Income!\$A\$2:\$A$$cap,\">=\"&\$B\$2,Income!\$A\$2:\$A$$cap,\"<\"&EDATE(\$B\$2,1))"
 
     private val lockFile: Path get() = path.resolveSibling("~$" + path.fileName)
 
@@ -146,7 +157,7 @@ class BudgetWorkbook(private val path: Path, private val dataDir: Path) {
                     continue
                 }
                 val row = if (known != null && isEmpty(sheet, layout, known)) known
-                else firstEmpty(sheet, layout) ?: throw FullException(layout.sheet)
+                else roomIn(wb, sheet, layout)
                 if (isIncome) writeIncome(sheet, row, item) else {
                     val category = categories.firstOrNull { it.equals(item.category, ignoreCase = true) }
                         ?: categories.firstOrNull { it == "Other" } ?: categories.firstOrNull() ?: item.category
@@ -181,9 +192,9 @@ class BudgetWorkbook(private val path: Path, private val dataDir: Path) {
             val c11 = tracker.cell(11, 2) ?: error("Tracker!C11 not found")
             val linked = c11.cellType == CellType.FORMULA && c11.cellFormula.contains("Income!")
             val moves = LinkedHashMap<Slot, Slot>()
-            for (r in FIRST_ROW..LAST_ROW) {
+            for (r in FIRST_ROW..cap) {
                 if (isEmpty(log, logLayout, r) || !str(log.cell(r, 1)).trim().equals(INCOME, ignoreCase = true)) continue
-                val target = firstEmpty(income, incomeLayout) ?: throw FullException(INCOME_SHEET)
+                val target = roomIn(wb, income, incomeLayout)
                 val t = income.getRow(FIRST_ROW - 1)
                 log.cell(r, 0)?.takeIf { it.cellType == CellType.NUMERIC }?.numericCellValue
                     ?.let { cellAt(income, target, 0, t).setCellValue(it) }
@@ -203,7 +214,7 @@ class BudgetWorkbook(private val path: Path, private val dataDir: Path) {
             if (!extrasLinked) { ensureExtraSheet(wb, log); linkExtras(wb) }
             if (!balanceThere) ensureRunningBalance(wb, log)
             if (!linked) {
-                c11.cellFormula = INCOME_FORMULA
+                c11.cellFormula = incomeFormula
                 setText(tracker, 11, 0, "Income received this month")
             }
             if (!planLinked && plan != null) linkPlanToIncome(plan)
@@ -227,15 +238,15 @@ class BudgetWorkbook(private val path: Path, private val dataDir: Path) {
      * real income and never goes negative. Shares (50/30/20) and alert levels are left as they were.
      */
     private fun linkPlanToIncome(plan: Sheet) {
-        val month = "Income!\$A\$2:\$A\$1000,\">=\"&Tracker!\$B\$2,Income!\$A\$2:\$A\$1000,\"<\"&EDATE(Tracker!\$B\$2,1)"
+        val month = "Income!\$A\$2:\$A$$cap,\">=\"&Tracker!\$B\$2,Income!\$A\$2:\$A$$cap,\"<\"&EDATE(Tracker!\$B\$2,1)"
         val formulaStyle = plan.cell(10, 3)?.cellStyle
         fun setFormula(row1: Int, f: String) = plan.cell(row1, 3)?.let { c ->
             c.cellFormula = f
             formulaStyle?.let { c.cellStyle = it }
         }
-        setFormula(7, "SUMIFS(Income!\$C\$2:\$C\$1000,$month)")
-        val amt = "Income!\$C\$2:\$C\$1000"
-        val src = "Income!\$B\$2:\$B\$1000"
+        setFormula(7, "SUMIFS(Income!\$C\$2:\$C$$cap,$month)")
+        val amt = "Income!\$C\$2:\$C$$cap"
+        val src = "Income!\$B\$2:\$B$$cap"
         // "job" or "salary" in the source, counted once even if a source contains both words
         setFormula(5, "SUMIFS($amt,$src,\"*job*\",$month)+SUMIFS($amt,$src,\"*salary*\",$month)-SUMIFS($amt,$src,\"*job*\",$src,\"*salary*\",$month)")
         setFormula(6, "D7-D5")
@@ -275,9 +286,10 @@ class BudgetWorkbook(private val path: Path, private val dataDir: Path) {
     private fun mutateRow(ref: EntryRef, allowGone: Boolean, change: (Workbook, Sheet, Layout, Boolean) -> Unit): Boolean {
         if (Files.exists(lockFile)) throw BusyException("Budget.xlsx is open in Excel")
         require(ref.sheet == LOG || ref.sheet == INCOME_SHEET) { "unknown sheet" }
-        require(ref.row in FIRST_ROW..LAST_ROW) { "row out of range" }
+        require(ref.row >= FIRST_ROW) { "row out of range" }
         val before = mtime()
         open().use { wb ->
+            require(ref.row <= cap) { "row out of range" }
             val isIncome = ref.sheet == INCOME_SHEET
             val sheet = wb.getSheet(ref.sheet) ?: throw ConflictException("The ${ref.sheet} sheet is missing")
             val layout = if (isIncome) incomeLayout else logLayout
@@ -328,8 +340,8 @@ class BudgetWorkbook(private val path: Path, private val dataDir: Path) {
                     results += CategoryResult(name, "exists")
                     continue
                 }
-                val row = (EXTRA_FIRST..EXTRA_LAST).firstOrNull { r -> str(sheet.cell(r, 0)).isBlank() }
-                    ?: throw FullException(EXTRA_SHEET, EXTRA_LAST)
+                val row = (EXTRA_FIRST..extraLast(sheet)).firstOrNull { r -> str(sheet.cell(r, 0)).isBlank() }
+                    ?: growExtras(wb, sheet, log)
                 sheet.cell(row, 0)?.setCellValue(name)
                 sheet.cell(row, 1)?.setCellValue(item.planned)
                 results += CategoryResult(name, "added")
@@ -402,8 +414,8 @@ class BudgetWorkbook(private val path: Path, private val dataDir: Path) {
 
         val from = "'$CLOSING_SHEET'!\$I\$2"
         val to = "EDATE(\$B\$2,1)"
-        val formula = "SUMIFS(Income!\$C\$2:\$C\$1000,Income!\$A\$2:\$A\$1000,\">=\"&$from,Income!\$A\$2:\$A\$1000,\"<\"&$to)" +
-            "-SUMIFS(Log!\$D\$2:\$D\$1000,Log!\$A\$2:\$A\$1000,\">=\"&$from,Log!\$A\$2:\$A\$1000,\"<\"&$to)"
+        val formula = "SUMIFS(Income!\$C\$2:\$C$$cap,Income!\$A\$2:\$A$$cap,\">=\"&$from,Income!\$A\$2:\$A$$cap,\"<\"&$to)" +
+            "-SUMIFS(Log!\$D\$2:\$D$$cap,Log!\$A\$2:\$A$$cap,\">=\"&$from,Log!\$A\$2:\$A$$cap,\"<\"&$to)"
         val tr = tracker.getRow(13) ?: tracker.createRow(13)
         val label = tr.getCell(0) ?: tr.createCell(0).also { c -> tracker.cell(12, 0)?.cellStyle?.let { c.cellStyle = it } }
         label.setCellValue(RUNNING_LABEL)
@@ -460,7 +472,7 @@ class BudgetWorkbook(private val path: Path, private val dataDir: Path) {
                 require(item.planned.isFinite() && item.planned >= 0) { "planned amount must be 0 or more" }
                 val name = item.name.trim()
                 val trackerRow = (5..8).firstOrNull { str(tracker.cell(it, 0)).trim().equals(name, ignoreCase = true) }
-                val extraRow = extra?.let { s -> (EXTRA_FIRST..EXTRA_LAST).firstOrNull { str(s.cell(it, 0)).trim().equals(name, ignoreCase = true) } }
+                val extraRow = extra?.let { s -> (EXTRA_FIRST..extraLast(s)).firstOrNull { str(s.cell(it, 0)).trim().equals(name, ignoreCase = true) } }
                 val status = when {
                     trackerRow != null -> {
                         val cell = tracker.cell(trackerRow, 1)
@@ -493,9 +505,9 @@ class BudgetWorkbook(private val path: Path, private val dataDir: Path) {
     }
 
     private fun extraNames(sheet: Sheet): List<String> =
-        (EXTRA_FIRST..EXTRA_LAST).map { str(sheet.cell(it, 0)).trim() }.filter { it.isNotEmpty() }
+        (EXTRA_FIRST..extraLast(sheet)).map { str(sheet.cell(it, 0)).trim() }.filter { it.isNotEmpty() }
 
-    private fun readExtras(sheet: Sheet, ev: FormulaEvaluator): List<TrackerRow> = (EXTRA_FIRST..EXTRA_LAST).mapNotNull { r ->
+    private fun readExtras(sheet: Sheet, ev: FormulaEvaluator): List<TrackerRow> = (EXTRA_FIRST..extraLast(sheet)).mapNotNull { r ->
         val name = str(sheet.cell(r, 0)).trim()
         if (name.isEmpty()) null
         else TrackerRow(name, num(sheet.cell(r, 1), ev), num(sheet.cell(r, 2), ev), num(sheet.cell(r, 3), ev), str(sheet.cell(r, 4), ev))
@@ -528,20 +540,7 @@ class BudgetWorkbook(private val path: Path, private val dataDir: Path) {
             createCell(7).apply { setCellValue("Total actual"); logStyle(0, 0)?.let { cellStyle = it } }
             createCell(9).apply { setCellValue("How to use"); logStyle(0, 5)?.let { cellStyle = it } }
         }
-        for (r in EXTRA_FIRST..EXTRA_LAST) {
-            val row = sheet.createRow(r - 1)
-            row.createCell(0).also { c -> logStyle(1, 1)?.let { c.cellStyle = it } }
-            row.createCell(1).also { c -> logStyle(1, 3)?.let { c.cellStyle = it } }
-            row.createCell(2).apply {
-                cellFormula = "IF(\$A$r=\"\",0,SUMIFS(Log!\$D\$2:\$D\$1000,Log!\$B\$2:\$B\$1000,\$A$r,$MONTH_OF_LOG))"
-                logStyle(1, 3)?.let { cellStyle = it }
-            }
-            row.createCell(3).apply { cellFormula = "IF(B$r=0,0,C$r/B$r)"; trackerStyle(4, 3)?.let { cellStyle = it } }
-            row.createCell(4).apply {
-                cellFormula = "IF(\$A$r=\"\",\"\",IF(B$r=0,IF(C$r>0,\"UNPLANNED\",\"OK\"),IF(C$r/B$r>=Plan!\$B\$26,\"OVER\",IF(C$r/B$r>=Plan!\$B\$25,\"WATCH\",\"OK\"))))"
-                trackerStyle(4, 4)?.let { cellStyle = it }
-            }
-        }
+        for (r in EXTRA_FIRST..EXTRA_LAST) extraRow(wb, sheet, log, r)
         sheet.getRow(1).apply {
             createCell(6).apply { cellFormula = "SUM(B$EXTRA_FIRST:B$EXTRA_LAST)"; logStyle(1, 3)?.let { cellStyle = it } }
             createCell(7).apply { cellFormula = "SUM(C$EXTRA_FIRST:C$EXTRA_LAST)"; logStyle(1, 3)?.let { cellStyle = it } }
@@ -553,6 +552,76 @@ class BudgetWorkbook(private val path: Path, private val dataDir: Path) {
         listOf(0 to 28, 1 to 16, 2 to 16, 3 to 10, 4 to 14, 6 to 16, 7 to 16, 9 to 70).forEach { (c, w) -> sheet.setColumnWidth(c, w * 256) }
         sheet.createFreezePane(0, 1)
         return sheet
+    }
+
+    /** One "More categories" row: name and plan typed in, actual, % used and status worked out from the Log. */
+    private fun extraRow(wb: Workbook, sheet: Sheet, log: Sheet, r: Int) {
+        val tracker = wb.getSheet("Tracker")
+        fun logStyle(r: Int, c: Int) = log.getRow(r)?.getCell(c)?.cellStyle
+        fun trackerStyle(r: Int, c: Int) = tracker?.getRow(r)?.getCell(c)?.cellStyle
+        val row = sheet.getRow(r - 1) ?: sheet.createRow(r - 1)
+        row.createCell(0).also { c -> logStyle(1, 1)?.let { c.cellStyle = it } }
+        row.createCell(1).also { c -> logStyle(1, 3)?.let { c.cellStyle = it } }
+        row.createCell(2).apply {
+            cellFormula = "IF(\$A$r=\"\",0,SUMIFS(Log!\$D\$2:\$D$$cap,Log!\$B\$2:\$B$$cap,\$A$r,$monthOfLog))"
+            logStyle(1, 3)?.let { cellStyle = it }
+        }
+        row.createCell(3).apply { cellFormula = "IF(B$r=0,0,C$r/B$r)"; trackerStyle(4, 3)?.let { cellStyle = it } }
+        row.createCell(4).apply {
+            cellFormula = "IF(\$A$r=\"\",\"\",IF(B$r=0,IF(C$r>0,\"UNPLANNED\",\"OK\"),IF(C$r/B$r>=Plan!\$B\$26,\"OVER\",IF(C$r/B$r>=Plan!\$B\$25,\"WATCH\",\"OK\"))))"
+            trackerStyle(4, 4)?.let { cellStyle = it }
+        }
+    }
+
+    /** The last row of "More categories" its totals (G2, H2) add up: 51 at first, more once it has grown. */
+    private fun extraLast(sheet: Sheet): Int =
+        sheet.cell(2, 6)?.takeIf { it.cellType == CellType.FORMULA }
+            ?.let { Regex("""B\$?2:B\$?(\d+)""").find(it.cellFormula)?.groupValues?.get(1)?.toIntOrNull() }
+            ?.takeIf { it >= EXTRA_LAST } ?: EXTRA_LAST
+
+    /** "More categories" is full: adds [EXTRA_GROW] rows and widens its totals. Returns the first new row. */
+    private fun growExtras(wb: Workbook, sheet: Sheet, log: Sheet): Int {
+        val old = extraLast(sheet)
+        if (old >= EXTRA_MAX) throw FullException(EXTRA_SHEET, old)
+        val last = minOf(old + EXTRA_GROW, EXTRA_MAX)
+        for (r in old + 1..last) extraRow(wb, sheet, log, r)
+        sheet.cell(2, 6)?.cellFormula = "SUM(B$EXTRA_FIRST:B$last)"
+        sheet.cell(2, 7)?.cellFormula = "SUM(C$EXTRA_FIRST:C$last)"
+        return old + 1
+    }
+
+    // ---- room on Log and Income -------------------------------------------------------------------------------------
+
+    private fun formulaCells(wb: Workbook): Sequence<Cell> =
+        wb.sheetIterator().asSequence().flatMap { s -> s.asSequence().flatMap { it.asSequence() } }
+            .filter { it.cellType == CellType.FORMULA }
+
+    /** The smallest last row (1000 or more) any formula or name counts on Log or Income: the rows entries can go in. */
+    private fun capacityOf(wb: Workbook): Int {
+        val ends = (formulaCells(wb).map { it.cellFormula } + wb.allNames.asSequence().mapNotNull { runCatching { it.refersToFormula }.getOrNull() })
+            .flatMap { f -> ENTRY_RANGE.findAll(f).map { it.groupValues[2].toInt() } }
+        return ends.filter { it >= LAST_ROW }.minOrNull() ?: LAST_ROW
+    }
+
+    /** Widens every formula and name that counts Log or Income rows up to [cap] so they count up to [newCap]. */
+    private fun grow(wb: Workbook, newCap: Int) {
+        val old = cap
+        fun widen(f: String) = ENTRY_RANGE.replace(f) { m -> if (m.groupValues[2].toInt() == old) m.groupValues[1] + newCap else m.value }
+        formulaCells(wb).toList().forEach { c -> val f = c.cellFormula; widen(f).takeIf { it != f }?.let { c.cellFormula = it } }
+        wb.allNames.forEach { n -> runCatching { n.refersToFormula }.getOrNull()?.let { f -> widen(f).takeIf { it != f }?.let { n.refersToFormula = it } } }
+        cap = newCap
+    }
+
+    /**
+     * The first empty row of [sheet]. When the sheet is full, the workbook is backed up and its formulas widened by
+     * [GROW_BY] rows, so the entry still goes in and is counted, instead of every later sync failing.
+     */
+    private fun roomIn(wb: Workbook, sheet: Sheet, l: Layout): Int {
+        firstEmpty(sheet, l)?.let { return it }
+        if (cap >= MAX_ROWS) throw FullException(l.sheet, cap)
+        backup()
+        grow(wb, minOf(cap + GROW_BY, MAX_ROWS))
+        return firstEmpty(sheet, l) ?: throw FullException(l.sheet, cap)
     }
 
     private fun ensureIncomeSheet(wb: Workbook, log: Sheet): Sheet {
@@ -608,7 +677,7 @@ class BudgetWorkbook(private val path: Path, private val dataDir: Path) {
         try { Files.getLastModifiedTime(path) } catch (e: IOException) { throw BusyException("Cannot read Budget.xlsx") }
 
     private fun open(): Workbook = try {
-        WorkbookFactory.create(ByteArrayInputStream(Files.readAllBytes(path)))
+        WorkbookFactory.create(ByteArrayInputStream(Files.readAllBytes(path))).also { cap = capacityOf(it) }
     } catch (e: IOException) {
         throw BusyException("Cannot read Budget.xlsx (${e.javaClass.simpleName})")
     }
@@ -620,7 +689,7 @@ class BudgetWorkbook(private val path: Path, private val dataDir: Path) {
         cell == null || cell.cellType == CellType.BLANK || (cell.cellType == CellType.STRING && cell.stringCellValue.isBlank())
     }
 
-    private fun firstEmpty(sheet: Sheet, l: Layout): Int? = (FIRST_ROW..LAST_ROW).firstOrNull { isEmpty(sheet, l, it) }
+    private fun firstEmpty(sheet: Sheet, l: Layout): Int? = (FIRST_ROW..cap).firstOrNull { isEmpty(sheet, l, it) }
 
     private fun matches(sheet: Sheet, l: Layout, row1: Int, e: NewExpense): Boolean {
         val amount = sheet.cell(row1, l.amountCol)?.takeIf { it.cellType == CellType.NUMERIC }?.numericCellValue ?: return false
@@ -632,7 +701,7 @@ class BudgetWorkbook(private val path: Path, private val dataDir: Path) {
 
     private fun findUnclaimedTwin(sheet: Sheet, l: Layout, e: NewExpense, isIncome: Boolean, taken: Set<Int>): Int? {
         val serial = e.date.toEpochDay() + 25569
-        return (FIRST_ROW..LAST_ROW).firstOrNull { r ->
+        return (FIRST_ROW..cap).firstOrNull { r ->
             if (r in taken || isEmpty(sheet, l, r)) return@firstOrNull false
             val date = sheet.cell(r, 0)?.takeIf { it.cellType == CellType.NUMERIC }?.numericCellValue ?: return@firstOrNull false
             val amount = sheet.cell(r, l.amountCol)?.takeIf { it.cellType == CellType.NUMERIC }?.numericCellValue ?: return@firstOrNull false
@@ -668,13 +737,13 @@ class BudgetWorkbook(private val path: Path, private val dataDir: Path) {
     private fun dateOf(c: Cell?): String? = c?.takeIf { it.cellType == CellType.NUMERIC && it.numericCellValue > 0 }
         ?.let { LocalDate.ofEpochDay(Math.floor(it.numericCellValue).toLong() - 25569).toString() }
 
-    private fun readLog(log: Sheet): List<LogRow> = (FIRST_ROW..LAST_ROW).mapNotNull { r ->
+    private fun readLog(log: Sheet): List<LogRow> = (FIRST_ROW..cap).mapNotNull { r ->
         if (isEmpty(log, logLayout, r)) return@mapNotNull null
         LogRow(r, dateOf(log.cell(r, 0)), str(log.cell(r, 1)), str(log.cell(r, 2)),
             log.cell(r, 3)?.takeIf { it.cellType == CellType.NUMERIC }?.numericCellValue)
     }
 
-    private fun readIncome(sheet: Sheet): List<IncomeRow> = (FIRST_ROW..LAST_ROW).mapNotNull { r ->
+    private fun readIncome(sheet: Sheet): List<IncomeRow> = (FIRST_ROW..cap).mapNotNull { r ->
         if (isEmpty(sheet, incomeLayout, r)) return@mapNotNull null
         IncomeRow(r, dateOf(sheet.cell(r, 0)), str(sheet.cell(r, 1)),
             sheet.cell(r, 2)?.takeIf { it.cellType == CellType.NUMERIC }?.numericCellValue)

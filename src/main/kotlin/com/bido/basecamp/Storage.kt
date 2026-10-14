@@ -85,10 +85,16 @@ data class AppSettings(
         private const val LEGACY_PORT = 8766
         private const val ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 
+        /** Requests are signed with the code, so it must be too long to guess offline from one captured request (~79 bits). */
+        const val TOKEN_LENGTH = 16
+
         fun newToken(): String {
             val r = SecureRandom()
-            return (1..8).map { ALPHABET[r.nextInt(ALPHABET.length)] }.joinToString("")
+            return (1..TOKEN_LENGTH).map { ALPHABET[r.nextInt(ALPHABET.length)] }.joinToString("")
         }
+
+        /** "ABCDEFGHJKMNPQRS" as "ABCD-EFGH-JKMN-PQRS", easier to read and type; the dashes are ignored. */
+        fun display(token: String): String = RequestSigner.normalize(token).chunked(4).joinToString("-")
 
         fun defaultProject(app: PhoneApp): String = defaultProject(app.folder)
 
@@ -106,7 +112,8 @@ data class AppSettings(
             // Editors on Windows like to add a byte-order mark; tolerate it.
             val o = runCatching { JSONObject(dir.settingsFile.readText().trimStart('﻿')) }.getOrNull()
             val settings = AppSettings(
-                token = o?.optString("token").orEmpty().ifBlank { newToken() },
+                // Codes from before signed requests (8 letters) are too short to sign with: make a new one, pair again.
+                token = o?.optString("token").orEmpty().takeIf { RequestSigner.normalize(it).length >= TOKEN_LENGTH } ?: newToken(),
                 port = (o?.optInt("port", DEFAULT_PORT)?.takeIf { it == 0 || it in 1024..65535 } ?: DEFAULT_PORT)
                     .let { if (it == LEGACY_PORT) DEFAULT_PORT else it },
                 memoryDir = o?.optString("memoryDir").orEmpty().ifBlank { defaultMemoryDir() },
@@ -116,7 +123,7 @@ data class AppSettings(
                 budgetProject = o?.optString("budgetProject").orEmpty().ifBlank { defaultProject(PhoneApp.BUDGET) },
                 desktopProject = o?.optString("desktopProject").orEmpty().takeIf { File(it, "gradlew.bat").isFile } ?: defaultDesktopProject(),
             )
-            if (o == null || !o.has("token")) settings.save(dir)
+            if (o == null || o.optString("token") != settings.token) settings.save(dir)
             return settings
         }
     }

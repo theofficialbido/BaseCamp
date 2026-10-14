@@ -97,7 +97,7 @@ class DesktopTest {
                 val c = URL("http://127.0.0.1:$port/api/todo/sync").openConnection() as HttpURLConnection
                 c.requestMethod = "POST"
                 c.doOutput = true
-                if (code != null) c.setRequestProperty("Authorization", "Bearer $code")
+                if (code != null) RequestSigner.headers(code, "POST", "/api/todo/sync", body).forEach { (k, v) -> c.setRequestProperty(k, v) }
                 c.outputStream.use { it.write(body) }
                 return c.responseCode
             }
@@ -111,7 +111,7 @@ class DesktopTest {
             val bad = URL("http://127.0.0.1:$port/api/todo/sync").openConnection() as HttpURLConnection
             bad.requestMethod = "POST"
             bad.doOutput = true
-            bad.setRequestProperty("Authorization", "Bearer SECRET12")
+            RequestSigner.headers("SECRET12", "POST", "/api/todo/sync", "not json".toByteArray()).forEach { (k, v) -> bad.setRequestProperty(k, v) }
             bad.outputStream.use { it.write("not json".toByteArray()) }
             assertEquals(400, bad.responseCode)
         } finally {

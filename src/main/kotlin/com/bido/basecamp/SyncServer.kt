@@ -18,9 +18,11 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.NetworkInterface
 import java.nio.file.Path
-import java.security.MessageDigest
+import java.io.ByteArrayInputStream
 import java.time.format.DateTimeParseException
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import kotlin.math.abs
 
 /**
  * The single helper both phone apps talk to, on one port with one pairing code.
@@ -28,7 +30,7 @@ import java.util.concurrent.Executors
  * - POST /api/todo/sync: the ToDo app's snapshot. The answer carries an update offer after "Update phone".
  * - GET /api/todo/app/version, /api/todo/app/apk: the ToDo app's published build.
  * - /api/budget/...: everything the Budget app uses (snapshot sync, state, entries, plans, updates).
- * - Every request needs the code as `Authorization: Bearer <code>` or `X-Token: <code>`.
+ * - Every request is signed with the code (see [RequestSigner]); the code itself is never sent.
  * - Only private, loopback, link-local and Tailscale addresses are served; bodies are limited to 16 MB.
  */
 class SyncServer(
@@ -95,14 +97,17 @@ class SyncServer(
                 reply(ex, 403, """{"ok":false,"error":"local network only"}""")
                 return
             }
-            val sent = ex.requestHeaders.getFirst("Authorization").orEmpty().removePrefix("Bearer ").trim()
-                .ifBlank { ex.requestHeaders.getFirst("X-Token").orEmpty() }
-            if (!MessageDigest.isEqual(normalize(sent).toByteArray(), normalize(token()).toByteArray())) {
-                Thread.sleep(300) // slows down guessing
-                reply(ex, 401, """{"ok":false,"error":"bad code"}""")
+            // The body is part of the signature, so read it here and hand the handlers a copy.
+            val body = readLimited(ex) ?: run {
+                reply(ex, 413, """{"ok":false,"error":"too large"}""")
                 return
             }
-            block()
+            ex.setStreams(ByteArrayInputStream(body), null)
+            when (checkSignature(ex, body)) {
+                Check.OK -> block()
+                Check.CLOCK -> reply(ex, 401, """{"ok":false,"error":"clock","detail":"The phone's clock is more than 10 minutes off the laptop's."}""")
+                Check.BAD -> reply(ex, 401, """{"ok":false,"error":"bad code"}""")
+            }
         } catch (e: BusyException) {
             err(ex, 503, "busy", e.message)
         } catch (e: ConflictException) {
@@ -125,6 +130,29 @@ class SyncServer(
         }
     }
 
+    private enum class Check { OK, CLOCK, BAD }
+
+    /** Nonces seen within the clock window, so a captured request cannot be replayed. */
+    private val seen = ConcurrentHashMap<String, Long>()
+
+    /** Checks the request's signature (see [RequestSigner]); on success the reply carries the proof that this is BaseCamp. */
+    private fun checkSignature(ex: HttpExchange, body: ByteArray): Check {
+        val h = ex.requestHeaders
+        val time = h.getFirst(RequestSigner.TIME)?.toLongOrNull() ?: return Check.BAD
+        val nonce = h.getFirst(RequestSigner.NONCE)?.takeIf { it.length in 16..64 } ?: return Check.BAD
+        val now = System.currentTimeMillis()
+        val path = ex.requestURI.rawPath + (ex.requestURI.rawQuery?.let { "?$it" } ?: "")
+        val code = token()
+        if (!RequestSigner.same(h.getFirst(RequestSigner.SIG), RequestSigner.signature(code, ex.requestMethod, path, time, nonce, body))) {
+            return Check.BAD
+        }
+        if (abs(now - time) > RequestSigner.MAX_SKEW_MS) return Check.CLOCK
+        seen.entries.removeIf { now - it.value > 2 * RequestSigner.MAX_SKEW_MS }
+        if (seen.putIfAbsent(nonce, now) != null) return Check.BAD
+        ex.responseHeaders.add(RequestSigner.PROOF, RequestSigner.proof(code, nonce))
+        return Check.OK
+    }
+
     private fun err(ex: HttpExchange, code: Int, error: String, detail: String?) {
         val body = org.json.JSONObject().put("ok", false).put("error", error).put("detail", detail ?: "")
         runCatching { reply(ex, code, body.toString()) }
@@ -133,7 +161,6 @@ class SyncServer(
     private fun reply(ex: HttpExchange, status: Int, json: String) = rawReply(ex, status, json)
 
     companion object {
-        fun normalize(code: String) = code.uppercase().filter { it.isLetterOrDigit() }
 
         /** Loopback, private, link-local, IPv6 unique-local, and 100.64/10 (Tailscale). */
         fun isLocal(a: InetAddress): Boolean {
