@@ -100,10 +100,7 @@ private fun DesktopAppCard(app: AppState, i: DesktopUpdateInfo) {
                 Subtle("Installed in", size = 12)
                 Text(DesktopBuild.exe?.parentFile?.path ?: "Not installed", fontSize = 14.sp)
             }
-            Column {
-                Subtle("Source last changed", size = 12)
-                Text(i.sourceChangedAt?.let(::whenText) ?: "Project not found", fontSize = 14.sp, color = if (i.sourceChangedAt == null) Warn else MaterialTheme.colorScheme.onSurface)
-            }
+            DevVersionColumn(i.devVersion, i.sourceChangedAt)
         }
         Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Button(onClick = { app.updateDesktop() }, enabled = i.working == null) {
@@ -118,6 +115,23 @@ private fun DesktopAppCard(app: AppState, i: DesktopUpdateInfo) {
             Text(it, color = if (i.failed) Bad else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
         }
         if (showLog || (i.failed && i.log.isNotEmpty())) BuildLog(i.log)
+    }
+}
+
+/**
+ * The version the project's source is at now, built or not, and when it last changed. This is what an update would
+ * bring; a build sitting on this PC from earlier can be older than that, so it is not shown.
+ */
+@Composable
+private fun DevVersionColumn(devVersion: String?, sourceChangedAt: Long?) {
+    Column {
+        Subtle("Latest in development", size = 12)
+        if (sourceChangedAt == null) {
+            Text("Project not found", fontSize = 14.sp, color = Warn)
+        } else {
+            Text(devVersion ?: "Version not set", fontFamily = FontFamily.Monospace, fontSize = 14.sp)
+            Subtle("Last changed " + whenText(sourceChangedAt), size = 12)
+        }
     }
 }
 
@@ -168,15 +182,7 @@ private fun PhoneAppCard(app: AppState, a: PhoneApp, i: PhoneAppInfo) {
                 Text(i.phone?.build?.label ?: "Not reported yet", fontFamily = FontFamily.Monospace, fontSize = 14.sp)
                 i.phone?.let { Subtle("Built " + whenText(it.build.builtAt) + ", seen " + ago(it.seenAt), size = 12) }
             }
-            Column {
-                Subtle("Ready on this PC", size = 12)
-                Text(i.published?.label ?: "Nothing built yet", fontFamily = FontFamily.Monospace, fontSize = 14.sp)
-                i.published?.let { Subtle("Built " + whenText(it.builtAt), size = 12) }
-            }
-            Column {
-                Subtle("Source last changed", size = 12)
-                Text(i.sourceChangedAt?.let(::whenText) ?: "Project not found", fontSize = 14.sp, color = if (i.sourceChangedAt == null) Warn else MaterialTheme.colorScheme.onSurface)
-            }
+            DevVersionColumn(i.devVersion, i.sourceChangedAt)
         }
         if (status == UpdateStatus.NEVER_REPORTED) {
             Subtle(

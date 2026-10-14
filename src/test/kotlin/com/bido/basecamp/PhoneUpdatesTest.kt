@@ -43,6 +43,24 @@ class PhoneUpdatesTest {
         f.setLastModified(AppBuild(code, "").builtAt + extraMs)
     }
 
+    @Test fun devVersionComesFromTheSourceNotTheLastBuild() {
+        val gradle = File(project, "app/build.gradle.kts")
+        gradle.writeText("val appVersionCode = 1\nval appVersionName = \"1.2\"\nandroid { defaultConfig { versionName = appVersionName } }\n")
+        assertEquals("1.2", UpdateRules.devVersion(gradle))
+        gradle.writeText("android {\n    defaultConfig {\n        versionName = \"0.9\"\n    }\n}\n")
+        assertEquals("0.9", UpdateRules.devVersion(gradle))
+        assertNull(UpdateRules.devVersion(File(project, "missing.gradle.kts")))
+
+        // a build published earlier does not hide the newer version in the source
+        File(project, "app/build.gradle.kts").writeText("val appVersionName = \"1.3\"\n")
+        val updates = PhoneUpdates(File(root, "state.json"), { publish.getValue(it) }, { project })
+        publish.getValue(PhoneApp.TODO).mkdirs()
+        File(publish.getValue(PhoneApp.TODO), "version.json").writeText("""{"versionCode":5,"versionName":"1.1"}""")
+        updates.refresh(PhoneApp.TODO)
+        assertEquals("1.3", updates.info.getValue(PhoneApp.TODO).devVersion)
+        assertEquals("1.1", updates.info.getValue(PhoneApp.TODO).published?.versionName)
+    }
+
     @Test fun statusRules() {
         val phone = PhoneVersion(AppBuild(1000, "1.0"), 0)
         assertEquals(UpdateStatus.NEVER_REPORTED, UpdateRules.status(null, AppBuild(900, ""), null, null))

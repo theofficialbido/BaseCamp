@@ -19,6 +19,8 @@ object DesktopBuild {
 /** Everything the BaseCamp card in Settings shows. */
 data class DesktopUpdateInfo(
     val sourceChangedAt: Long? = null,
+    /** The version name in the project's build.gradle.kts, built or not. */
+    val devVersion: String? = null,
     val working: String? = null,
     val log: List<String> = emptyList(),
     val message: String? = null,
@@ -67,7 +69,8 @@ class DesktopUpdate(
 
     fun refresh() {
         val changed = runCatching { DesktopRules.sourceChangedAt(projectDir()) }.getOrNull()
-        edit { it.copy(sourceChangedAt = changed) }
+        val dev = UpdateRules.devVersion(File(projectDir(), "build.gradle.kts"))
+        edit { it.copy(sourceChangedAt = changed, devVersion = dev) }
     }
 
     fun refreshAsync() = worker.execute { refresh() }

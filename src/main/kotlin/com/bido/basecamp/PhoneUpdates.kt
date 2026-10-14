@@ -47,6 +47,8 @@ data class PhoneAppInfo(
     val published: AppBuild? = null,
     /** The newest change to the app's sources, or null when the project folder is missing. */
     val sourceChangedAt: Long? = null,
+    /** The version name in the project's source (app/build.gradle.kts), built or not. */
+    val devVersion: String? = null,
     /** The versionCode offered to the phone after "Update phone", until the phone reports it has it. */
     val offered: Long? = null,
     /** What is happening right now ("Building the app"), or null when idle. */
@@ -77,6 +79,18 @@ object UpdateRules {
         if (info.sourceChangedAt != null && info.sourceChangedAt > pub.builtAt + SLACK_MS) return true
         return pub.versionCode <= (info.phone?.build?.versionCode ?: 0)
     }
+
+    private val VERSION_NAME = Regex("""(?m)^\s*val\s+appVersionName\s*=\s*"([^"]*)"""")
+    private val PLAIN_VERSION_NAME = Regex("""(?m)^\s*versionName\s*=\s*"([^"]*)"""")
+
+    /**
+     * The version the project's source is at right now (appVersionName in [buildFile]), whether or not it has been built.
+     * Null when the file is missing or names no version.
+     */
+    fun devVersion(buildFile: File): String? = runCatching {
+        val text = buildFile.readText()
+        (VERSION_NAME.find(text) ?: PLAIN_VERSION_NAME.find(text))?.groupValues?.get(1)?.takeIf { it.isNotBlank() }
+    }.getOrNull()
 
     /** The newest change to anything that goes into the APK (tests excluded), or null when the folder has no app. */
     fun sourceChangedAt(project: File): Long? {
@@ -143,7 +157,8 @@ class PhoneUpdates(
     fun refresh(app: PhoneApp) {
         val published = AppBuild.read(versionFile(app))
         val changed = runCatching { UpdateRules.sourceChangedAt(projectDir(app)) }.getOrNull()
-        edit(app) { it.copy(published = published, sourceChangedAt = changed) }
+        val dev = UpdateRules.devVersion(File(projectDir(app), "app/build.gradle.kts"))
+        edit(app) { it.copy(published = published, sourceChangedAt = changed, devVersion = dev) }
     }
 
     fun refreshAll() = PhoneApp.values().forEach(::refresh)
