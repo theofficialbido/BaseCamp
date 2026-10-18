@@ -66,7 +66,9 @@ fun HomeScreen(app: AppState, nav: Nav) {
                     val phone = app.lastSyncMillis
                     SourceChip("ToDo phone", phoneFreshness(phone), phone?.let { ago(it) })
                     val bud = app.budgetLastOk
-                    SourceChip("Budget", budgetFreshness(app.budgetFetch, bud), bud?.let { ago(it) })
+                    SourceChip("Budget file", budgetFreshness(app.budgetFetch, bud), bud?.let { ago(it) })
+                    val bphone = app.budgetPhoneMillis
+                    SourceChip("Budget phone", phoneFreshness(bphone), bphone?.let { ago(it) })
                 }
             }
         }

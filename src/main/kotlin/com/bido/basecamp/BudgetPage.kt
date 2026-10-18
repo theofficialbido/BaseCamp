@@ -57,7 +57,7 @@ internal fun BudgetHeader(app: AppState, title: String, subtitle: String) {
                 Text(subtitle, color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp)
             }
             val last = app.budgetLastOk
-            SourceChip("Budget", budgetFreshness(app.budgetFetch, last), last?.let { ago(it) })
+            SourceChip("Budget file", budgetFreshness(app.budgetFetch, last), last?.let { ago(it) })
             RefreshButton { app.refreshBudget() }
         }
     }

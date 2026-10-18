@@ -58,6 +58,9 @@ class AppState(
     /** When budgetState was last confirmed by the helper (epoch millis); for a cached state this is the file time. */
     var budgetLastOk by mutableStateOf<Long?>(null)
         private set
+    /** When the Budget phone app last reached BaseCamp (epoch millis), or null if it never has. Not the same as reading the workbook. */
+    var budgetPhoneMillis by mutableStateOf<Long?>(null)
+        private set
     val budgetAnalysis: BudgetAnalysis? by derivedStateOf {
         budgetState?.let { BudgetCalc.analyze(it, LocalDate.ofEpochDay(today)) }
     }
@@ -90,6 +93,10 @@ class AppState(
         reviews = ReviewStore.load(dir)
         portfolio = PortfolioStore.load(dir)
         loadBudgetCache()
+        runCatching {
+            val f = budgetService.snapshots.snapshotFile
+            if (java.nio.file.Files.exists(f)) budgetPhoneMillis = java.nio.file.Files.getLastModifiedTime(f).toMillis()
+        }
         if (autoPollBudget) startBudgetPolling()
         if (autoPollBudget) budgetPoller.scheduleWithFixedDelay({ runCatching { phoneUpdates.refreshAll(); desktopUpdate.refresh() } }, 0, 2, TimeUnit.MINUTES)
         startServer()
@@ -103,7 +110,7 @@ class AppState(
         serverRunning = false
         serverError = null
         val s = SyncServer(
-            settings.port, { settings.token }, { budgetService }, { refreshBudget() },
+            settings.port, { settings.token }, { budgetService }, { budgetPhoneMillis = System.currentTimeMillis(); refreshBudget() },
             phoneSync = phoneUpdates::onPhoneSync, todoUpdateDir = dir.todoUpdateDir.toPath(),
         ) { receive(it) }
         try {

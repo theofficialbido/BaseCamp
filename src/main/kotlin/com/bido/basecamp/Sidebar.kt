@@ -116,7 +116,8 @@ private fun SourceStatus(app: AppState, compact: Boolean) {
     val bud = app.budgetLastOk
     val rows = listOf(
         Triple("ToDo phone", phoneFreshness(phone), phone?.let { ago(it) }),
-        Triple("Budget", budgetFreshness(app.budgetFetch, bud), bud?.let { ago(it) }),
+        Triple("Budget file", budgetFreshness(app.budgetFetch, bud), bud?.let { ago(it) }),
+        Triple("Budget phone", phoneFreshness(app.budgetPhoneMillis), app.budgetPhoneMillis?.let { ago(it) }),
     )
     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
         rows.forEach { (name, f, detail) ->
