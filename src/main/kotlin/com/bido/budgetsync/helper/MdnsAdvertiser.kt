@@ -33,9 +33,11 @@ class MdnsAdvertiser(private val port: Int) {
     fun start() {
         running = true
         thread = Thread({
+            // Let the window and first poll finish before the slow adapter scan and multicast probing begin.
+            runCatching { Thread.sleep(5_000) }
             while (running) {
                 runCatching { sync(lanAddresses()) }.onFailure { System.err.println("mDNS: ${it.message}") }
-                Thread.sleep(15_000)
+                try { Thread.sleep(60_000) } catch (_: InterruptedException) { break }
             }
         }, "mdns-advertiser").apply { isDaemon = true; start() }
     }

@@ -32,7 +32,11 @@ dependencies {
 compose.desktop {
     application {
         mainClass = "com.bido.basecamp.MainKt"
-        jvmArgs += listOf("-Dbasecamp.build=$appVersionCode", "-Dbasecamp.version=$appVersionName")
+        jvmArgs += listOf(
+            "-Dbasecamp.build=$appVersionCode", "-Dbasecamp.version=$appVersionName",
+            // A single-user dashboard: one GC thread and a capped heap start faster and idle lighter than the G1 defaults.
+            "-XX:+UseSerialGC", "-Xms64m", "-Xmx1g", "-Xshare:auto",
+        )
         nativeDistributions {
             targetFormats(TargetFormat.Msi)
             packageName = "BaseCamp"

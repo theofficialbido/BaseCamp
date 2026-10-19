@@ -13,6 +13,8 @@ import com.bido.basecamp.budget.BudgetState
 import com.bido.budgetsync.helper.MdnsAdvertiser
 import java.util.concurrent.TimeUnit
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.Path
 import java.time.LocalDate
 import java.util.UUID
 import java.util.concurrent.Executors
@@ -71,6 +73,10 @@ class AppState(
         Thread(r, "basecamp-budget").apply { isDaemon = true }
     }
 
+    private val updateScanner = Executors.newSingleThreadScheduledExecutor { r ->
+        Thread(r, "basecamp-update-scan").apply { isDaemon = true; priority = Thread.MIN_PRIORITY }
+    }
+
     // ---- phone app updates ----
     val phoneUpdates = PhoneUpdates(
         dir.phoneAppsFile,
@@ -98,7 +104,8 @@ class AppState(
             if (java.nio.file.Files.exists(f)) budgetPhoneMillis = java.nio.file.Files.getLastModifiedTime(f).toMillis()
         }
         if (autoPollBudget) startBudgetPolling()
-        if (autoPollBudget) budgetPoller.scheduleWithFixedDelay({ runCatching { phoneUpdates.refreshAll(); desktopUpdate.refresh() } }, 0, 2, TimeUnit.MINUTES)
+        // The source-tree scans get their own thread so they never hold up a budget refresh, and wait until the window is up.
+        if (autoPollBudget) updateScanner.scheduleWithFixedDelay({ runCatching { phoneUpdates.refreshAll(); desktopUpdate.refresh() } }, 20, 300, TimeUnit.SECONDS)
         startServer()
     }
 
@@ -131,7 +138,14 @@ class AppState(
         server?.stop()
         budgetService.stopBackups()
         budgetPoller.shutdownNow()
-        mdns?.stop()
+        updateScanner.shutdownNow()
+        // Closing JmDNS can take seconds; the daemon thread is simply dropped when the process exits.
+        mdns?.let { m -> Thread({ runCatching { m.stop() } }, "basecamp-mdns-stop").apply { isDaemon = true }.start() }
+    }
+
+    private companion object {
+        /** Even an unchanged workbook is re-read this often, in case a change leaves its modified time and size alone. */
+        const val RECHECK_MS = 5 * 60_000L
     }
 
     /** Phone syncs arrive on several server threads; one at a time keeps the snapshot and history consistent. */
@@ -208,17 +222,30 @@ class AppState(
 
     private fun startBudgetPolling() {
         // A throw out of a scheduled task cancels it for good, so nothing may escape.
-        budgetPoller.scheduleWithFixedDelay({ runCatching { pollBudget() } }, 0, 30, TimeUnit.SECONDS)
+        // The cached state is already loaded, so the first parse can wait until the window has appeared.
+        budgetPoller.scheduleWithFixedDelay({ runCatching { pollBudget(force = false) } }, 3, 30, TimeUnit.SECONDS)
     }
 
-    /** Reads the workbook once, in this process; safe to call from any thread. */
-    private fun pollBudget() {
+    /** Modified time and size of the workbook at the last parse, and when that was; a poll skips the parse while they hold. */
+    private var lastParsed: Triple<Path, Long, Long>? = null
+    private var lastParsedAt = 0L
+
+    /** Reads the workbook once, in this process; safe to call from any thread. An unchanged file is not re-parsed unless [force]. */
+    private fun pollBudget(force: Boolean = true) {
         val svc = budgetService
         val result: BudgetFetch = try {
-            if (!java.nio.file.Files.exists(svc.workbook)) {
+            if (!Files.exists(svc.workbook)) {
+                lastParsed = null
                 BudgetFetch.Error("Budget workbook not found at " + svc.workbook + ". Choose it in Settings.")
             } else {
-                BudgetFetch.Ok(BudgetState.fromHelper(svc.book.readState()))
+                val sig = Triple(svc.workbook, Files.getLastModifiedTime(svc.workbook).toMillis(), Files.size(svc.workbook))
+                val now = System.currentTimeMillis()
+                val current = budgetFetch
+                if (!force && sig == lastParsed && now - lastParsedAt < RECHECK_MS && current is BudgetFetch.Ok) {
+                    budgetLastOk = now
+                    return
+                }
+                BudgetFetch.Ok(BudgetState.fromHelper(svc.book.readState())).also { lastParsed = sig; lastParsedAt = now }
             }
         } catch (e: com.bido.budgetsync.helper.BusyException) {
             BudgetFetch.Busy
@@ -309,7 +336,7 @@ class AppState(
 
     fun refreshMemory() {
         val snap = snapshot
-        val a = Analyzer.analyze(snap, today)
+        val day = today
         val h = history
         val r = reviews
         val p = portfolio
@@ -317,6 +344,7 @@ class AppState(
         val target = memoryFolder
         io.execute {
             memoryMessage = try {
+                val a = Analyzer.analyze(snap, day)
                 MemoryWriter.write(target, snap, a, h, r, p, last)
                 "Memory folder updated"
             } catch (e: Exception) {
