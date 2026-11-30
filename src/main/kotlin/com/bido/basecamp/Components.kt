@@ -54,19 +54,27 @@ fun phoneFreshness(lastSync: Long?, now: Long = System.currentTimeMillis()): Fre
     else -> Freshness.LIVE
 }
 
-fun budgetFreshness(fetch: BudgetFetch?, lastOk: Long?, now: Long = System.currentTimeMillis()): Freshness = when {
-    fetch is BudgetFetch.Ok -> Freshness.LIVE
-    fetch == null -> if (lastOk != null) Freshness.STALE else Freshness.WAITING
-    lastOk != null && now - lastOk < STALE_AFTER_MS && fetch is BudgetFetch.Busy -> Freshness.STALE
-    else -> Freshness.OFFLINE
+/** The phone syncs on every change and hourly while on the laptop's network, so two hours without a sync is stale. */
+const val BUDGET_STALE_AFTER_MS = 2L * 60 * 60 * 1000
+
+/**
+ * Freshness of the Budget pages = when the phone last actually synced. Never live because a file is merely readable:
+ * nothing or a version 1 snapshot is WAITING, unreadable files are OFFLINE, a sync under two hours old is LIVE, older is STALE.
+ */
+fun budgetFreshness(fetch: BudgetFetch?, now: Long = System.currentTimeMillis()): Freshness = when (fetch) {
+    null, BudgetFetch.Waiting -> Freshness.WAITING
+    is BudgetFetch.Error -> Freshness.OFFLINE
+    is BudgetFetch.Ok -> if (now - fetch.receivedAt < BUDGET_STALE_AFTER_MS) Freshness.LIVE else Freshness.STALE
 }
 
 /** One line saying what the freshness means, for chips and banners. */
-fun budgetFetchMessage(fetch: BudgetFetch?): String = when (fetch) {
-    null -> "Reading the budget workbook..."
-    is BudgetFetch.Ok -> "Budget workbook read."
-    BudgetFetch.Busy -> "Budget.xlsx is open in Excel, so it cannot be read right now. Close Excel to refresh."
-    is BudgetFetch.Error -> "Could not read the workbook: ${fetch.message}"
+fun budgetFetchMessage(fetch: BudgetFetch?, now: Long = System.currentTimeMillis()): String = when (fetch) {
+    null -> "Checking what the phone last sent..."
+    BudgetFetch.Waiting -> "Waiting for the phone. Open the Budget app on the same Wi-Fi as this laptop to send its first update."
+    is BudgetFetch.Error -> "Could not read what the phone sent: ${fetch.message}"
+    is BudgetFetch.Ok ->
+        if (budgetFreshness(fetch, now) == Freshness.LIVE) "Synced from the phone ${ago(fetch.receivedAt, now)}."
+        else "Last synced from the phone ${ago(fetch.receivedAt, now)}. Open the Budget app on the same Wi-Fi as this laptop to update."
 }
 
 /** A small white pill for gradient headers: "ToDo - Live - 2 min ago". */

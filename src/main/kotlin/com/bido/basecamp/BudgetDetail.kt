@@ -36,7 +36,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle as DayStyle
 import java.util.Locale
 
-private val NoData = "The budget workbook could not be read yet. Check its path in Settings; the numbers appear here by themselves."
+private val NoData = "The phone has not sent its budget yet. Open the Budget app on the same Wi-Fi as this laptop; the numbers appear here by themselves."
 
 @Composable
 internal fun BudgetSpending(app: AppState, nav: Nav) {
@@ -50,7 +50,7 @@ internal fun BudgetSpending(app: AppState, nav: Nav) {
         ) {
             BudgetStatusBanner(app, nav)
             if (a == null) {
-                EmptyState("No budget data yet", NoData, "Try again") { app.refreshBudget() }
+                EmptyState("No budget data yet", NoData, "Check again") { app.refreshBudget() }
                 return@Column
             }
             Panel(Modifier.fillMaxWidth()) {
@@ -151,7 +151,7 @@ internal fun BudgetTransactions(app: AppState, nav: Nav) {
         if (a == null) {
             Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 BudgetStatusBanner(app, nav)
-                EmptyState("No budget data yet", NoData, "Try again") { app.refreshBudget() }
+                EmptyState("No budget data yet", NoData, "Check again") { app.refreshBudget() }
             }
             return@ScreenColumn
         }

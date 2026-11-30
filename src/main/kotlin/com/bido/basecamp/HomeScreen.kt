@@ -65,10 +65,8 @@ fun HomeScreen(app: AppState, nav: Nav) {
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     val phone = app.lastSyncMillis
                     SourceChip("ToDo phone", phoneFreshness(phone), phone?.let { ago(it) })
-                    val bud = app.budgetLastOk
-                    SourceChip("Budget file", budgetFreshness(app.budgetFetch, bud), bud?.let { ago(it) })
                     val bphone = app.budgetPhoneMillis
-                    SourceChip("Budget phone", phoneFreshness(bphone), bphone?.let { ago(it) })
+                    SourceChip("Budget phone", app.budgetFresh(), bphone?.let { ago(it, app.budgetNow) })
                 }
             }
         }
@@ -201,7 +199,7 @@ private fun BudgetCard(app: AppState, nav: Nav, modifier: Modifier) {
         },
     ) {
         if (b == null) {
-            Subtle(budgetFetchMessage(app.budgetFetch), size = 14)
+            Subtle(app.budgetStatusText(), size = 14)
             return@ProjectCard
         }
         val f = b.forecast

@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.bido.basecamp.budget.AccountRow
 import com.bido.basecamp.budget.BudgetCalc
 import com.bido.basecamp.budget.CategorySummary
 import com.bido.basecamp.budget.money
@@ -56,8 +57,8 @@ internal fun BudgetHeader(app: AppState, title: String, subtitle: String) {
                 Text(title, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                 Text(subtitle, color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp)
             }
-            val last = app.budgetLastOk
-            SourceChip("Budget file", budgetFreshness(app.budgetFetch, last), last?.let { ago(it) })
+            val last = app.budgetPhoneMillis
+            SourceChip("Budget phone", app.budgetFresh(), last?.let { ago(it, app.budgetNow) })
             RefreshButton { app.refreshBudget() }
         }
     }
@@ -66,20 +67,16 @@ internal fun BudgetHeader(app: AppState, title: String, subtitle: String) {
 /** Shown above the Budget pages whenever the data is not live, with what happened and what to do. */
 @Composable
 internal fun BudgetStatusBanner(app: AppState, nav: Nav) {
-    val f = budgetFreshness(app.budgetFetch, app.budgetLastOk)
+    val f = app.budgetFresh()
     if (f == Freshness.LIVE) return
-    val last = app.budgetLastOk
-    val title = when {
-        app.budgetState != null -> "Showing saved data"
-        f == Freshness.WAITING -> "Waiting for the budget workbook"
-        else -> "Not connected"
+    val title = when (f) {
+        Freshness.WAITING -> "Waiting for the phone"
+        Freshness.STALE -> "Showing the phone's last update"
+        else -> "Cannot read the phone's data"
     }
-    Banner(
-        title = title,
-        body = budgetFetchMessage(app.budgetFetch) + (last?.let { "  Last data: " + ago(it) + "." } ?: ""),
-        tone = f.color(),
-    ) {
+    Banner(title = title, body = app.budgetStatusText(), tone = f.color()) {
         Row {
+            // Retry re-reads the files BaseCamp stored; it cannot make the phone sync.
             TextButton(onClick = { app.refreshBudget() }) { Text("Retry") }
             TextButton(onClick = { nav.go(Page.SETTINGS) }) { Text("Settings") }
         }
@@ -99,8 +96,8 @@ private fun BudgetOverview(app: AppState, nav: Nav) {
             if (a == null) {
                 EmptyState(
                     "No budget data yet",
-                    "The budget workbook could not be read yet. Check its path in Settings; the numbers appear here by themselves.",
-                    "Try again",
+                    "The phone has not sent its budget yet. Open the Budget app on the same Wi-Fi as this laptop; the numbers appear here by themselves.",
+                    "Check again",
                 ) { app.refreshBudget() }
                 return@Column
             }
@@ -132,6 +129,7 @@ private fun BudgetOverview(app: AppState, nav: Nav) {
                     tone = if (p != null && p > f.plannedTotal) Bad else null,
                 )
             }
+            AccountsPanel(a.state.accounts)
             CategoriesPanel(a.summary.categories)
             if (f.atRisk.isNotEmpty()) {
                 Panel(Modifier.fillMaxWidth()) {
@@ -153,6 +151,17 @@ private fun BudgetOverview(app: AppState, nav: Nav) {
     }
 }
 
+/** The phone's own account balances (QNB hub, HSBC, Telda, Cash), shown exactly as the phone reports them. */
+@Composable
+private fun AccountsPanel(accounts: List<AccountRow>) {
+    if (accounts.isEmpty()) return
+    TileRow {
+        accounts.forEach {
+            StatTile(it.name, money(it.balance), Modifier.weight(1f), hint = if (it.hub) "Hub account" else "Account", tone = if (it.balance < 0) Bad else null)
+        }
+    }
+}
+
 @Composable
 private fun CategoriesPanel(categories: List<CategorySummary>) {
     Panel(Modifier.fillMaxWidth()) {
@@ -165,7 +174,7 @@ private fun CategoriesPanel(categories: List<CategorySummary>) {
                     trailing = money(it.actual) + " of " + money(it.planned), badge = it.status.takeIf { s -> s != "OK" },
                 )
             },
-            emptyText = "No categories in the workbook yet.",
+            emptyText = "No categories from the phone yet.",
         )
         Subtle("The dark tick marks the plan. Color and the label both show the status.", Modifier.padding(top = 10.dp), 12)
     }

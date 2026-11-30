@@ -6,7 +6,7 @@ import java.time.YearMonth
 
 // Mirrors BudgetSync/app/.../data/Calc.kt so the desktop shows the same numbers as the phone.
 // The phone-only inputs (unsynced Room entries, custom categories, plan overrides) are dropped:
-// the desktop only sees what is in the workbook. If the rules change in Calc.kt, change them here too.
+// the desktop only sees what the phone sent in its snapshot. If the rules change in Calc.kt, change them here too.
 
 const val INCOME_CATEGORY = "Income"
 
@@ -71,14 +71,27 @@ object BudgetCalc {
         val entries = entries(state)
         val closings = closings(state)
         val month = YearMonth.from(today)
+        var summary = summarize(state, entries, month, closings)
+        var forecast = forecast(state, entries, today, closings)
+        var history = history(state, entries, month, 6, closings)
+        // The phone's own "left to spend" for the current month is quoted as is, so BaseCamp never disagrees with the app.
+        val phone = state.phone?.takeIf { it.month == month.toString() }
+        if (phone != null) {
+            summary = summary.copy(carriedIn = phone.carriedIn, left = phone.leftToSpend)
+            forecast = forecast.copy(
+                leftToSpend = phone.leftToSpend,
+                safePerDay = phone.leftToSpend.coerceAtLeast(0.0) / forecast.daysLeft.coerceAtLeast(1),
+            )
+            history = history.map { if (it.month == month) it.copy(left = phone.leftToSpend) else it }
+        }
         return BudgetAnalysis(
             state = state,
             entries = entries,
             closings = closings,
             month = month,
-            summary = summarize(state, entries, month, closings),
-            forecast = forecast(state, entries, today, closings),
-            history = history(state, entries, month, 6, closings),
+            summary = summary,
+            forecast = forecast,
+            history = history,
             pending = pendingClose(entries, closings, month),
             today = today,
         )
@@ -109,7 +122,7 @@ object BudgetCalc {
 
         val inMonth = entries.filter { it.date != null && YearMonth.from(it.date) == month }
         val spending = inMonth.filter { !it.isIncome }
-        // A category renamed in Excel counts under Other, as the helper does when writing.
+        // A category the plan does not list counts under Other.
         val orphans = spending.filter { s -> all.none { it.first.equals(s.category, true) } }.sumOf { it.amount }
 
         val lines = all.map { (name, planned) ->

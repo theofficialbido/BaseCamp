@@ -10,6 +10,7 @@ import com.bido.basecamp.budget.BudgetAnalysis
 import com.bido.basecamp.budget.BudgetCalc
 import com.bido.basecamp.budget.BudgetFetch
 import com.bido.basecamp.budget.BudgetState
+import com.bido.basecamp.budget.PhoneSnapshot
 import com.bido.budgetsync.helper.MdnsAdvertiser
 import java.util.concurrent.TimeUnit
 import java.io.File
@@ -51,18 +52,19 @@ class AppState(
 
     val analysis: Analysis by derivedStateOf { Analyzer.analyze(snapshot, today) }
 
-    // ---- BudgetSync (read from the helper's /state, cached on disk) ----
+    // ---- Budget (the phone's version 2 snapshot, read from the files BaseCamp stored when the phone synced) ----
     var budgetState by mutableStateOf<BudgetState?>(null)
         private set
     /** The outcome of the latest poll, or null before the first one finishes. */
     var budgetFetch by mutableStateOf<BudgetFetch?>(null)
         private set
-    /** When budgetState was last confirmed by the helper (epoch millis); for a cached state this is the file time. */
-    var budgetLastOk by mutableStateOf<Long?>(null)
+    /** When the Budget phone app last actually synced (epoch millis, from sync-status.json), or null if it never has. */
+    val budgetPhoneMillis: Long? get() = (budgetFetch as? BudgetFetch.Ok)?.receivedAt
+    /** The clock the Budget freshness is judged against; moves on every poll so LIVE turns STALE by itself. */
+    var budgetNow by mutableStateOf(System.currentTimeMillis())
         private set
-    /** When the Budget phone app last reached BaseCamp (epoch millis), or null if it never has. Not the same as reading the workbook. */
-    var budgetPhoneMillis by mutableStateOf<Long?>(null)
-        private set
+    fun budgetFresh(): Freshness = budgetFreshness(budgetFetch, budgetNow)
+    fun budgetStatusText(): String = budgetFetchMessage(budgetFetch, budgetNow)
     val budgetAnalysis: BudgetAnalysis? by derivedStateOf {
         budgetState?.let { BudgetCalc.analyze(it, LocalDate.ofEpochDay(today)) }
     }
@@ -98,11 +100,8 @@ class AppState(
         history = HistoryStore.load(dir)
         reviews = ReviewStore.load(dir)
         portfolio = PortfolioStore.load(dir)
-        loadBudgetCache()
-        runCatching {
-            val f = budgetService.snapshots.snapshotFile
-            if (java.nio.file.Files.exists(f)) budgetPhoneMillis = java.nio.file.Files.getLastModifiedTime(f).toMillis()
-        }
+        // The phone's files are small, so the first read happens here and the first frame already has data.
+        if (autoPollBudget) runCatching { pollBudget() }
         if (autoPollBudget) startBudgetPolling()
         // The source-tree scans get their own thread so they never hold up a budget refresh, and wait until the window is up.
         if (autoPollBudget) updateScanner.scheduleWithFixedDelay({ runCatching { phoneUpdates.refreshAll(); desktopUpdate.refresh() } }, 20, 300, TimeUnit.SECONDS)
@@ -117,7 +116,7 @@ class AppState(
         serverRunning = false
         serverError = null
         val s = SyncServer(
-            settings.port, { settings.token }, { budgetService }, { budgetPhoneMillis = System.currentTimeMillis(); refreshBudget() },
+            settings.port, { settings.token }, { budgetService }, { refreshBudget() },
             phoneSync = phoneUpdates::onPhoneSync, todoUpdateDir = dir.todoUpdateDir.toPath(),
         ) { receive(it) }
         try {
@@ -141,11 +140,6 @@ class AppState(
         updateScanner.shutdownNow()
         // Closing JmDNS can take seconds; the daemon thread is simply dropped when the process exits.
         mdns?.let { m -> Thread({ runCatching { m.stop() } }, "basecamp-mdns-stop").apply { isDaemon = true }.start() }
-    }
-
-    private companion object {
-        /** Even an unchanged workbook is re-read this often, in case a change leaves its modified time and size alone. */
-        const val RECHECK_MS = 5 * 60_000L
     }
 
     /** Phone syncs arrive on several server threads; one at a time keeps the snapshot and history consistent. */
@@ -209,60 +203,36 @@ class AppState(
 
     // ---- budget polling -------------------------------------------------------------------------------------
 
-
-    private fun loadBudgetCache() {
-        runCatching {
-            val f = dir.budgetCacheFile
-            if (f.exists()) {
-                budgetState = BudgetState.parse(f.readText())
-                budgetLastOk = f.lastModified()
-            }
-        }
-    }
-
     private fun startBudgetPolling() {
         // A throw out of a scheduled task cancels it for good, so nothing may escape.
-        // The cached state is already loaded, so the first parse can wait until the window has appeared.
         budgetPoller.scheduleWithFixedDelay({ runCatching { pollBudget(force = false) } }, 3, 30, TimeUnit.SECONDS)
     }
 
-    /** Modified time and size of the workbook at the last parse, and when that was; a poll skips the parse while they hold. */
-    private var lastParsed: Triple<Path, Long, Long>? = null
-    private var lastParsedAt = 0L
+    /** Modified time and size of the phone's two files at the last read; a poll skips the read while they hold. */
+    private var lastSignature: List<Long>? = null
 
-    /** Reads the workbook once, in this process; safe to call from any thread. An unchanged file is not re-parsed unless [force]. */
+    /** Reads the files the phone's last sync left behind; safe to call from any thread. Unchanged files are not re-read unless [force]. */
     private fun pollBudget(force: Boolean = true) {
-        val svc = budgetService
-        val result: BudgetFetch = try {
-            if (!Files.exists(svc.workbook)) {
-                lastParsed = null
-                BudgetFetch.Error("Budget workbook not found at " + svc.workbook + ". Choose it in Settings.")
-            } else {
-                val sig = Triple(svc.workbook, Files.getLastModifiedTime(svc.workbook).toMillis(), Files.size(svc.workbook))
-                val now = System.currentTimeMillis()
-                val current = budgetFetch
-                if (!force && sig == lastParsed && now - lastParsedAt < RECHECK_MS && current is BudgetFetch.Ok) {
-                    budgetLastOk = now
-                    return
-                }
-                BudgetFetch.Ok(BudgetState.fromHelper(svc.book.readState())).also { lastParsed = sig; lastParsedAt = now }
-            }
-        } catch (e: com.bido.budgetsync.helper.BusyException) {
-            BudgetFetch.Busy
-        } catch (e: Exception) {
-            BudgetFetch.Error(e.message ?: e.javaClass.simpleName)
-        }
-        if (result is BudgetFetch.Ok) {
-            runCatching { writeAtomic(dir.budgetCacheFile, result.state.toJson().toString()) }
-            budgetState = result.state
-            budgetLastOk = System.currentTimeMillis()
+        budgetNow = System.currentTimeMillis()
+        val sig = runCatching { PhoneSnapshot.signature(budgetDataDir) }.getOrNull()
+        val current = budgetFetch
+        // An unreadable state is always retried, since the cause (a half-written file, a locked file) tends to pass.
+        if (!force && sig != null && sig == lastSignature && current != null && current !is BudgetFetch.Error) return
+        val result = PhoneSnapshot.read(budgetDataDir)
+        lastSignature = sig
+        when (result) {
+            is BudgetFetch.Ok -> budgetState = result.state
+            // Nothing from the phone yet (or only the retired version 1 format): no data, never an old workbook's numbers.
+            BudgetFetch.Waiting -> budgetState = null
+            // Unreadable: keep showing what was last read, flagged Offline.
+            is BudgetFetch.Error -> Unit
         }
         budgetFetch = result
     }
 
-    /** Poll now instead of waiting for the next 30 s tick (the refresh button and F5). */
+    /** Re-read now instead of waiting for the next 30 s tick (the refresh button, F5 and every phone sync). */
     fun refreshBudget() {
-        budgetPoller.execute { pollBudget() }
+        budgetPoller.execute { runCatching { pollBudget() } }
     }
 
     fun setWorkbookPath(path: String) {

@@ -3,11 +3,15 @@ package com.bido.basecamp.budget
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** The budget numbers as the dashboard pages use them; filled from the in-process workbook reader or the disk cache. */
+/** The budget numbers as the dashboard pages use them; filled from the phone's version 2 snapshot (see BudgetMapping.kt). */
 data class LogRow(val row: Int, val date: String?, val category: String, val description: String, val amount: Double?)
 data class IncomeRow(val row: Int, val date: String?, val source: String, val amount: Double?)
 data class TrackerRow(val category: String, val planned: Double, val actual: Double, val percent: Double, val status: String)
 data class ClosingRow(val month: String, val reset: Boolean, val invested: Double, val splurged: Double)
+/** One of the phone's accounts, with the balance exactly as the phone reports it (never recomputed here). */
+data class AccountRow(val name: String, val hub: Boolean, val balance: Double)
+/** The phone's own month figures, which win over the ones worked out from the entries (the phone knows its carry-over choices). */
+data class PhoneFigures(val month: String, val leftToSpend: Double, val carriedIn: Double)
 
 data class BudgetState(
     val month: String,
@@ -24,6 +28,8 @@ data class BudgetState(
     val watchAt: Double,
     val overAt: Double,
     val closings: List<ClosingRow>,
+    val accounts: List<AccountRow> = emptyList(),
+    val phone: PhoneFigures? = null,
 ) {
     fun toJson(): JSONObject {
         fun tr(t: TrackerRow) = JSONObject().put("category", t.category).put("planned", t.planned)

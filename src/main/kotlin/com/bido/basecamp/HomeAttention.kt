@@ -1,7 +1,6 @@
 package com.bido.basecamp
 
 import androidx.compose.ui.graphics.Color
-import com.bido.basecamp.budget.BudgetFetch
 import com.bido.basecamp.budget.money
 
 /** One line in the Home needs-attention list, with where tapping it should go. */
@@ -55,9 +54,9 @@ fun attentionItems(app: AppState, limit: Int = 5): List<Attention> {
             out += Attention("The " + p.label + " app on the phone is out of date. Update it from Settings.", Warn, Page.SETTINGS)
         }
     }
-    when (val f = app.budgetFetch) {
-        BudgetFetch.Busy, is BudgetFetch.Error ->
-            out += Attention(budgetFetchMessage(f), Bad, Page.BUDGET, 0)
+    when (app.budgetFresh()) {
+        Freshness.OFFLINE -> out += Attention(app.budgetStatusText(), Bad, Page.BUDGET, 0)
+        Freshness.STALE -> out += Attention(app.budgetStatusText(), Warn, Page.BUDGET, 0)
         else -> Unit
     }
 

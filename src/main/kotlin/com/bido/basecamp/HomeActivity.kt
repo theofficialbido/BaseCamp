@@ -88,7 +88,7 @@ fun ActivityPanel(app: AppState) {
                         Chips(listOf("Per day", "Running total"), budgetMode) { budgetMode = it }
                     }
                     if (spendValues == null) {
-                        ChartEmpty(budgetFetchMessage(app.budgetFetch), ChartHeight)
+                        ChartEmpty(app.budgetStatusText(), ChartHeight)
                     } else if (budgetMode == 0) {
                         GroupedBarChart(
                             labels, listOf(Series("Spent", Indigo, spendValues)), height = ChartHeight, labelEvery = every,

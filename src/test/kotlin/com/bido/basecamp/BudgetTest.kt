@@ -76,25 +76,4 @@ class BudgetTest {
         assertNull(BudgetCalc.forecast(s, e, LocalDate.of(2026, 10, 4), c).projectedTotal)
         assertNotNull(BudgetCalc.forecast(s, e, LocalDate.of(2026, 10, 10), c).projectedTotal)
     }
-
-    @Test
-    fun mapsHelperStateForTheDashboard() {
-        val parsed = BudgetState.parse(sample)
-        val helper = com.bido.budgetsync.helper.State(
-            month = "2026-10", categories = listOf("Breakfast"),
-            log = listOf(com.bido.budgetsync.helper.LogRow(2, "2026-10-02", "Breakfast", "Cafe", 150.0)),
-            incomeLog = listOf(com.bido.budgetsync.helper.IncomeRow(2, "2026-10-01", "Job", 2000.0)),
-            tracker = listOf(com.bido.budgetsync.helper.TrackerRow("Breakfast", 300.0, 150.0, 0.5, "OK")),
-            total = com.bido.budgetsync.helper.TrackerRow("Total", 300.0, 150.0, 0.5, "OK"),
-            income = 2000.0, plannedIncome = 2000.0, leftAfterActual = 1850.0, incomeReceived = 2000.0,
-            extras = emptyList(), watchAt = 0.8, overAt = 1.0,
-            closings = listOf(com.bido.budgetsync.helper.ClosingRow("2026-09", true, 300.0, 100.0)),
-        )
-        val s = BudgetState.fromHelper(helper)
-        assertEquals("Cafe", s.log.single().description)
-        assertEquals(2000.0, s.incomeLog.single().amount ?: 0.0, 0.0)
-        assertEquals(1850.0, s.leftAfterActual, 0.0)
-        assertTrue(s.closings.single().reset)
-        assertEquals(parsed.tracker.first().category, s.tracker.single().category)
-    }
 }

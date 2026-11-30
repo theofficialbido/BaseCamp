@@ -44,7 +44,7 @@ fun SettingsScreen(app: AppState) {
         GradientHeader {
             Column {
                 Text("Settings", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                Text("Phone connection, phone app updates, the budget workbook, Claude memory and appearance.", color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp)
+                Text("Phone connection, phone app updates, budget sync, Claude memory and appearance.", color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp)
             }
         }
         Column(
@@ -110,10 +110,26 @@ fun SettingsScreen(app: AppState) {
             PhoneAppsPanel(app)
 
             Panel(Modifier.fillMaxWidth()) {
-                SectionTitle("Budget workbook")
+                SectionTitle("Budget phone sync")
                 Subtle(
-                    "The Budget.xlsx that the Budget Tracker phone app writes into through this app. " +
-                        "Close it in Excel when syncing, or the sync waits until it is free.",
+                    "The Budget pages show what the Budget phone app last sent to this laptop. " +
+                        "It syncs on every change and hourly while it is on the same Wi-Fi.",
+                )
+                Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(onClick = { app.refreshBudget() }) { Text("Check now") }
+                    Text(
+                        app.budgetStatusText(),
+                        color = if (app.budgetFresh() == Freshness.LIVE) Good else MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 13.sp, modifier = Modifier.padding(start = 12.dp),
+                    )
+                }
+            }
+
+            Panel(Modifier.fillMaxWidth()) {
+                SectionTitle("Budget workbook (backups only)")
+                Subtle(
+                    "The old Budget.xlsx is no longer shown on the Budget pages. It is only kept for daily backups " +
+                        "and for phones that still use the old sync.",
                 )
                 Text(
                     app.settings.workbookPath,
@@ -121,13 +137,7 @@ fun SettingsScreen(app: AppState) {
                 )
                 Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedButton(onClick = { chooseWorkbook(app.settings.workbookPath)?.let(app::setWorkbookPath) }) { Text("Choose file") }
-                    OutlinedButton(onClick = { app.refreshBudget() }) { Text("Read now") }
                 }
-                Text(
-                    budgetFetchMessage(app.budgetFetch),
-                    color = if (app.budgetFetch is com.bido.basecamp.budget.BudgetFetch.Ok) Good else MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp),
-                )
             }
 
 
