@@ -129,7 +129,8 @@ function overview() {
   const total = snap.accounts.reduce((a, x) => a + (typeof x.balance === 'number' ? x.balance : 0), 0);
   const L = [];
   L.push(`# Budget overview, ${s.month || ''}`);
-  L.push(`- Left to spend this month: **${money(s.leftToSpend)}**`);
+  // From phone app 1.19 on, leftToSpend is the total of the four account balances (not a monthly running balance).
+  L.push(`- Left to spend (total across your accounts): **${money(s.leftToSpend)}**`);
   L.push(`- Safe to spend per day: **${money(s.safePerDay)}** (${s.daysLeft} day(s) left, ${s.monthEnd ? 'month ends ' + dayLabel(s.monthEnd) : ''})`);
   L.push(`- Spent today (${dayLabel(snap.today)}): ${money(s.spentToday)}`);
   if (typeof s.projectedSpend === 'number') {
@@ -138,7 +139,8 @@ function overview() {
     // The phone only projects from day 5 of the month; before that there is no honest forecast.
     L.push(`- Projected spend: not available yet (the phone starts forecasting on day 5 of the month); planned ${money(s.planned)}`);
   }
-  L.push(`- Month so far: received ${money(s.received)}, spent ${money(s.spent)}, carried in ${money(s.carriedIn)}`);
+  L.push(`- Month so far: received ${money(s.received)}, spent ${money(s.spent)}` +
+    (s.carriedIn ? `, carried in ${money(s.carriedIn)}` : ''));   // carriedIn is always 0 from 1.19 (no carry-over)
   L.push('\n## Accounts');
   L.push(table(['Account', 'Balance'], snap.accounts.map((a) => [a.name + (a.hub ? ' (main hub)' : ''), money(a.balance)])));
   L.push(`\nTotal across accounts: **${money(total)}**`);
