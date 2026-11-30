@@ -1,0 +1,43 @@
+# Evening budget review: Claude reads today's spending through the budget MCP server (read-only tools only),
+# writes a short review to %LOCALAPPDATA%\BudgetSync\reviews\<date>.md and shows a Windows notification.
+# Run by the "Budget daily review" scheduled task. Safe to run by hand: powershell -File daily-review.ps1
+
+$ErrorActionPreference = 'Stop'
+$dir = Join-Path $env:LOCALAPPDATA 'BudgetSync\reviews'
+New-Item -ItemType Directory -Force $dir | Out-Null
+$today = Get-Date -Format 'yyyy-MM-dd'
+$out = Join-Path $dir "$today.md"
+$log = Join-Path $dir 'review.log'
+
+$prompt = @'
+You are writing my evening budget review. Call the budget tools daily_review (today) and budget_overview.
+Then write a short Markdown review (max ~15 lines):
+1. First line: a one-sentence headline under 120 characters (no Markdown) - e.g. "Spent 640 EGP today, 140 over your safe daily amount; Going out is OVER."
+2. What I spent today: what, where, which account.
+3. Money in or moved between accounts today, if any.
+4. "Watch your spending": categories at WATCH/OVER/at risk, and the safe amount per day for the rest of the month. If nothing, say so.
+5. Account balances in one line.
+If the data is stale (more than a day old), say so in the headline. Use only the tools' numbers; never estimate.
+'@
+
+try {
+    $claude = Join-Path $env:USERPROFILE '.local\bin\claude.exe'
+    $review = & $claude -p $prompt --allowedTools 'mcp__budget__daily_review,mcp__budget__budget_overview' --model sonnet 2>> $log
+    if ($LASTEXITCODE -ne 0 -or -not $review) { throw "claude exited with $LASTEXITCODE" }
+    $text = ($review -join "`n").Trim()
+    Set-Content -Path $out -Value $text -Encoding utf8
+    $headline = ($text -split "`n" | Where-Object { $_.Trim() } | Select-Object -First 1).Trim('#', ' ', '*')
+} catch {
+    Add-Content -Path $log -Value "$(Get-Date -Format s) failed: $_"
+    $headline = "Couldn't write today's budget review. See $log"
+}
+
+# Windows toast notification (works on Windows PowerShell 5.1 without extra modules)
+[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null
+[Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] | Out-Null
+$esc = [Security.SecurityElement]::Escape($headline)
+$uri = ([Uri]$out).AbsoluteUri
+$xml = New-Object Windows.Data.Xml.Dom.XmlDocument
+$xml.LoadXml("<toast activationType=`"protocol`" launch=`"$uri`"><visual><binding template=`"ToastGeneric`"><text>Budget review</text><text>$esc</text><text>Click to read the full review</text></binding></visual></toast>")
+$appId = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe'
+[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($appId).Show([Windows.UI.Notifications.ToastNotification]::new($xml))
