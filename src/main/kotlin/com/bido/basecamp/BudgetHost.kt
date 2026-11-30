@@ -71,6 +71,21 @@ object BudgetRoutes {
                 if (ex.requestMethod != "POST") { json(ex, 405, mapOf("ok" to false, "error" to "POST only")); return@guard }
                 val body = readLimited(ex) ?: run { json(ex, 413, mapOf("ok" to false, "error" to "too large")); return@guard }
                 val text = String(body, Charsets.UTF_8)
+                // The version decides the path: 2 is stored for Claude and never touches the workbook; 1 (or none) is the old way.
+                val root = try { svc().mapper.readTree(text) } catch (e: Exception) { null }
+                val version = root?.takeIf { it.isObject }?.path("version")?.asInt(1) ?: 1
+                if (version > 1) {
+                    if (version > 2) { json(ex, 400, mapOf("ok" to false, "error" to "Unsupported sync version")); return@guard }
+                    val receivedAt = com.bido.budgetsync.helper.SnapshotStoreV2.receive(svc().dataDir, text, root!!)
+                    phoneSync(root.path("appVersionCode").asLong(0), root.path("appVersion").asText(""))
+                    onChanged()
+                    json(ex, 200, linkedMapOf("ok" to true, "version" to 2, "receivedAt" to receivedAt))
+                    return@guard
+                }
+                if (root == null || !root.isObject) {
+                    json(ex, 400, mapOf("ok" to false, "error" to "Malformed JSON: body must be a JSON object"))
+                    return@guard
+                }
                 val snapshot = try { SnapshotJson.decode(text) } catch (e: Exception) {
                     json(ex, 400, mapOf("ok" to false, "error" to "bad snapshot", "detail" to (e.message ?: "")))
                     return@guard

@@ -27,6 +27,19 @@ Phone (ToDo)  --Wi-Fi, one way-->  BaseCamp (Windows)  -->  Claude memory folder
 
 The server answers private-network addresses only, needs the pairing code on every request, and only accepts snapshots. It is plain HTTP on your own network. Windows may ask once to allow the app on private networks.
 
+## Budget sync, version 2
+
+The Budget phone app (1.13+) no longer writes to a workbook. It pushes its whole state as a version 2 snapshot to `POST /api/budget/sync` (contract: `BudgetSync/docs/sync-contract-v2.md`) so Claude can read the budget on this laptop.
+
+- The request is signed like every other one (`X-BC-Time`, `X-BC-Nonce`, `X-BC-Sig` = HMAC-SHA256 over method, path, time, nonce and the SHA-256 of the body), so a changed body is refused with 401. Bodies are limited to 16 MB.
+- BaseCamp reads `"version"` first. Version 2 never touches the workbook and works with no workbook or Excel. Version 1 still takes the old workbook path. Malformed JSON gives 400; a version above 2 gives 400 `Unsupported sync version`.
+- Reply: `{"ok":true,"version":2,"receivedAt":<ms>}`. The Budget phone's last contact shows in Settings as before.
+- Files written to `%LOCALAPPDATA%\BudgetSync\`:
+  - `snapshot.json`: the last snapshot exactly as received (atomic write).
+  - `sync-status.json`: `{"receivedAt","generatedAt","appVersion","version":2}`.
+  - `briefs\budget.md`: a compact page for Claude (left to spend, safe per day, accounts, today's spending, category table, "Watch your spending", last 7 days).
+  - `briefs\budget.json`: the same facts as structured data.
+
 ## Updating the phone apps
 
 **Settings, Phone apps** has a card per phone app (ToDo and Budget Tracker). Each card shows the build on the phone, the build ready on this PC, when the app's source last changed, and one of these states: up to date, update available, or sent.
