@@ -349,8 +349,8 @@ fun FitText(
     color: Color = Color.Unspecified,
     minFontSize: TextUnit = 10.sp,
 ) {
-    var size by remember(text.length, style) { mutableStateOf(style.fontSize) }
-    var ready by remember { mutableStateOf(false) }
+    var size by remember(text, style) { mutableStateOf(style.fontSize) }
+    var ready by remember(text, style) { mutableStateOf(false) }
     Text(
         text, color = color, style = style.copy(fontSize = size, lineHeight = TextUnit.Unspecified), maxLines = 1, softWrap = false,
         modifier = modifier.drawWithContent { if (ready) drawContent() },
