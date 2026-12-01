@@ -169,8 +169,17 @@ fun accountColor(account: String): Color = lookColor(accountLook(account), Local
 
 /** The phone's picture (app icon or photo) as a bitmap, or null when it does not decode. */
 @Composable
-private fun lookBitmap(image: LookImage?): ImageBitmap? = remember(image) {
-    image?.let { runCatching { org.jetbrains.skia.Image.makeFromEncoded(it.bytes).toComposeImageBitmap() }.getOrNull() }
+private fun lookBitmap(image: LookImage?): ImageBitmap? = remember(image) { image?.let(::decodedLook) }
+
+/** Decoded pictures by content, so every row showing the same account shares one decode instead of making its own. */
+private val DecodedLooks = java.util.Collections.synchronizedMap(
+    object : java.util.LinkedHashMap<LookImage, ImageBitmap?>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<LookImage, ImageBitmap?>?) = size > 16
+    },
+)
+
+private fun decodedLook(image: LookImage): ImageBitmap? = DecodedLooks.getOrPut(image) {
+    runCatching { org.jetbrains.skia.Image.makeFromEncoded(image.bytes).toComposeImageBitmap() }.getOrNull()
 }
 
 @Composable
