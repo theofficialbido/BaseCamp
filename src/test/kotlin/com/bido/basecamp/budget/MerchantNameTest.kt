@@ -71,4 +71,9 @@ class MerchantNameTest {
             assertEquals(once, MerchantName.clean(once))
         }
     }
+
+    @Test fun joinsMerchantAndDetailAroundAStar() {
+        assertEquals("Uber Trip", MerchantName.clean("UBER*TRIP"))
+        assertEquals("Uber Trip", MerchantName.clean("UBER *  TRIP"))
+    }
 }

@@ -25,6 +25,7 @@ object MerchantName {
     )
 
     private val WHITESPACE = Regex("[\\s\\u00A0]+")
+    private val STARS = Regex("\\s*\\*+\\s*")
 
     fun clean(raw: String): String {
         var text = raw.replace(WHITESPACE, " ").trim().trim('*').trim()
@@ -38,7 +39,7 @@ object MerchantName {
         }
         if (text.isEmpty()) return ""
         // Any '*' left joins a merchant to its detail ("UBER*TRIP"): both halves are the name, so it becomes a space.
-        text = text.replace(Regex("\\s*\\*+\\s*"), " ").trim()
+        if ('*' in text) text = text.replace(STARS, " ").trim()
         return text.split(' ').joinToString(" ") { titleCaseIfShouting(it) }
     }
 
