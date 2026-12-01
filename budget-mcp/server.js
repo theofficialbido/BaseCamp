@@ -224,7 +224,8 @@ function breakdown(a) {
 function dailyReview(a) {
   const d = load(); if (d.msg) return text(d.msg);
   const { snap } = d, s = snap.summary;
-  const date = a.date || ymd(new Date());
+  // Default to the phone's own "today" (the contract's phone-local date), so a stale sync is reviewed as the day it covers.
+  const date = a.date || snap.today || ymd(new Date());
   if (!parseDay(date)) return text('date must be yyyy-MM-dd.', true);
   const day = snap.entries.filter((e) => e.day === date).sort(sortNewest);
   const ex = day.filter((e) => e.kind === 'EXPENSE'), inc = day.filter((e) => e.kind === 'INCOME'), tr = day.filter((e) => e.kind === 'TRANSFER');
