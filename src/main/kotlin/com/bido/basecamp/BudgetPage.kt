@@ -380,6 +380,20 @@ internal fun EntriesByDay(entries: List<PhoneEntry>, nav: Nav, note: ((PhoneEntr
     }
 }
 
+/** [EntriesByDay] for a long list: draws the first rows and a "Show more" button, so a year of history does not freeze the page. */
+@Composable
+internal fun CappedEntriesByDay(entries: List<PhoneEntry>, nav: Nav, resetKey: Any?, note: ((PhoneEntry) -> String?)? = null) {
+    var limit by remember(resetKey) { mutableStateOf(EntryPageSize) }
+    EntriesByDay(entries.take(limit), nav, note)
+    if (entries.size > limit) {
+        TextButton(onClick = { limit += EntryPageSize }, modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)) {
+            Text("Show more (${entries.size - limit} left)")
+        }
+    }
+}
+
+private const val EntryPageSize = 100
+
 internal fun entryRoute(e: PhoneEntry): BudgetRoute =
     if (e.isTransfer && e.account != null) BudgetRoute.Account(e.account) else BudgetRoute.Category(e.category, null)
 

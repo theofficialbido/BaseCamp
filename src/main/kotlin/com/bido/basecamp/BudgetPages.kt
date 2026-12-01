@@ -342,7 +342,7 @@ internal fun CategoryPage(app: AppState, nav: Nav, route: BudgetRoute.Category) 
                     },
                     right = {
                         SectionHeader("All entries")
-                        EntriesByDay(items, nav)
+                        CappedEntriesByDay(items, nav, resetKey = route to month)
                     },
                 )
             }
@@ -424,7 +424,7 @@ internal fun AccountPage(app: AppState, nav: Nav, route: BudgetRoute.Account) {
                     right = {
                         SectionHeader("Entries")
                         if (mine.isEmpty()) EmptyNote("Entries paid from or into ${b.name} show up here.")
-                        EntriesByDay(mine, nav) { e ->
+                        CappedEntriesByDay(mine, nav, resetKey = route) { e ->
                             val day = b.openingDay
                             if (day != null && e.day != null && e.day.isBefore(day)) "Before the opening day, not counted" else null
                         }
