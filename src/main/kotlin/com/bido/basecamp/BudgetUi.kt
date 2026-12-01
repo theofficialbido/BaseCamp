@@ -83,8 +83,9 @@ val LocalPhoneBudget = staticCompositionLocalOf<PhoneBudget?> { null }
 
 // ---- money, as the phone writes it: the figure, with " EGP" added by the caller where it fits ----
 
-fun egp(v: Double): String = String.format(Locale.US, "%,.0f", v)
-fun egpPrecise(v: Double): String = if (v % 1.0 == 0.0) egp(v) else String.format(Locale.US, "%,.2f", v)
+fun egp(v: Double): String = String.format(Locale.US, "%,.0f", if (Math.rint(v) == 0.0) 0.0 else v)
+fun egpPrecise(v: Double): String =
+    if (v % 1.0 == 0.0) egp(v) else String.format(Locale.US, "%,.2f", if (Math.abs(v) < 0.005) 0.0 else v)
 
 /** A short figure for narrow tiles: "9,999", "12.3k", "123k", "1.2M". */
 fun egpShort(v: Double): String {
