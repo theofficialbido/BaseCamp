@@ -308,17 +308,17 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier, action: String? 
 fun AppCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, clickLabel: String? = null, content: @Composable ColumnScope.() -> Unit) {
     val shape = RoundedCornerShape(Corners.card)
     val source = remember { MutableInteractionSource() }
-    val hovered by source.collectIsHoveredAsState()
+    // Only clickable cards light up, so the others skip the hover collector (a coroutine per card in long lists).
+    val hovered = if (onClick != null) source.collectIsHoveredAsState().value else false
     val scheme = MaterialTheme.colorScheme
-    val lit = onClick != null && hovered
+    val lit = hovered
     Column(
         modifier
             .fillMaxWidth()
             .clip(shape)
             .background(if (lit) scheme.surfaceContainerLow else scheme.surface)
             .border(BorderStroke(1.dp, if (lit) scheme.primary.copy(alpha = 0.55f) else scheme.outlineVariant), shape)
-            .hoverable(source)
-            .then(if (onClick != null) Modifier.hoverClick(label = clickLabel, onClick = onClick) else Modifier),
+            .then(if (onClick != null) Modifier.hoverable(source).then(Modifier.hoverClick(label = clickLabel, onClick = onClick)) else Modifier),
         content = content,
     )
 }
