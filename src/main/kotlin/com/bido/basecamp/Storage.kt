@@ -227,7 +227,7 @@ object ReviewStore {
             runCatching {
                 val o = JSONObject(f.readText())
                 WeeklyReview(
-                    weekStart = o.getString("weekStart"),
+                    weekStart = o.getString("weekStart").also { java.time.LocalDate.parse(it) },
                     planWeekNo = if (o.isNull("planWeekNo")) null else o.getInt("planWeekNo"),
                     hoursDone = o.getDouble("hoursDone"),
                     energy = o.getInt("energy"),
