@@ -110,8 +110,9 @@ class AppState(
         history = HistoryStore.load(dir)
         reviews = ReviewStore.load(dir)
         portfolio = PortfolioStore.load(dir)
-        // The phone's files are small, so the first read happens here and the first frame already has data.
-        if (autoPollBudget) runCatching { pollBudget() }
+        // The first read (about half a second on a cold start, mostly loading Jackson) runs on the poller thread so the
+        // window is not held up; until it lands budgetFetch is null and the Budget pages show that they are waiting.
+        if (autoPollBudget) refreshBudget()
         if (autoPollBudget) startBudgetPolling()
         // The source-tree scans get their own thread so they never hold up a budget refresh, and wait until the window is up.
         if (autoPollBudget) updateScanner.scheduleWithFixedDelay({ runCatching { phoneUpdates.refreshAll(); desktopUpdate.refresh() } }, 20, 300, TimeUnit.SECONDS)
