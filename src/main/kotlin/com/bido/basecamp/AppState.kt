@@ -126,6 +126,10 @@ class AppState(
         server = null
         serverRunning = false
         serverError = null
+        // The old announcement goes even if the new port cannot be bound (it would point phones at a dead port), and
+        // off this thread: setPort calls here from the UI, and closing JmDNS can take seconds.
+        mdns?.let { m -> Thread({ runCatching { m.stop() } }, "basecamp-mdns-stop").apply { isDaemon = true }.start() }
+        mdns = null
         val s = SyncServer(
             settings.port, { settings.token }, { budgetService }, { refreshBudget() },
             phoneSync = phoneUpdates::onPhoneSync, todoUpdateDir = dir.todoUpdateDir.toPath(),
@@ -135,8 +139,7 @@ class AppState(
             server = s
             serverRunning = true
             if (background) {
-                mdns?.stop()
-                mdns = MdnsAdvertiser(settings.port).also { it.start() }
+                mdns =MdnsAdvertiser(settings.port).also { it.start() }
                 budgetService.startBackups()
             }
         } catch (e: Exception) {

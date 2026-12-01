@@ -51,6 +51,8 @@ class MdnsAdvertiser(private val port: Int) {
     @Synchronized
     private fun sync(wanted: Set<InetAddress>) {
         (active.keys - wanted).toList().forEach { addr -> active.remove(addr)?.let { runCatching { it.close() } } }
+        // The loop may have scanned the adapters just before stop(); registering now would leak an announcement.
+        if (!running) return
         for (addr in wanted - active.keys) {
             try {
                 val dns = JmDNS.create(addr, "budgetsync-helper")
