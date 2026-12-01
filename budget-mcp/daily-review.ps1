@@ -9,13 +9,15 @@ $today = Get-Date -Format 'yyyy-MM-dd'
 $out = Join-Path $dir "$today.md"
 $log = Join-Path $dir 'review.log'
 
+# No double quotes in this prompt: Windows PowerShell 5.1 does not escape them when passing an argument to a
+# native program, so a '"' here would split the prompt into several arguments.
 $prompt = @'
 You are writing my evening budget review. Call the budget tools daily_review (today) and budget_overview.
 Then write a short Markdown review (max ~15 lines):
-1. First line: a one-sentence headline under 120 characters (no Markdown) - e.g. "Spent 640 EGP today, 140 over your safe daily amount; Going out is OVER."
+1. First line: a one-sentence headline under 120 characters (no Markdown) - e.g. 'Spent 640 EGP today, 140 over your safe daily amount; Going out is OVER.'
 2. What I spent today: what, where, which account.
 3. Money in or moved between accounts today, if any.
-4. "Watch your spending": categories at WATCH/OVER/at risk, and the safe amount per day for the rest of the month. If nothing, say so.
+4. 'Watch your spending': categories at WATCH/OVER/at risk, and the safe amount per day for the rest of the month. If nothing, say so.
 5. Account balances in one line.
 If the data is stale (more than a day old), say so in the headline. Use only the tools' numbers; never estimate.
 '@
