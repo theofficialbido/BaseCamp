@@ -2,6 +2,7 @@ package com.bido.basecamp
 
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.bido.todo.sync.SyncJson
@@ -43,6 +44,10 @@ class AppState(
         private set
     var reviews by mutableStateOf<List<WeeklyReview>>(emptyList())
         private set
+    /** Unsaved weekly-review text per week, so leaving the Review tab does not lose it; cleared on save. */
+    val reviewDrafts = mutableStateMapOf<Long, ReviewDraft>()
+    /** The week picked on the Review tab, or null for the current one. */
+    var reviewWeek by mutableStateOf<Long?>(null)
     var portfolio by mutableStateOf<List<PortfolioItem>>(emptyList())
         private set
     var serverError by mutableStateOf<String?>(null)

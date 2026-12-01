@@ -35,19 +35,20 @@ import java.time.format.DateTimeFormatter
 fun ReviewScreen(app: AppState) {
     val a = app.analysis
     val thisWeek = Analyzer.weekStart(app.today)
-    var weekStart by remember { mutableStateOf(thisWeek) }
+    val weekStart = app.reviewWeek ?: thisWeek
     val existing = app.reviews.firstOrNull { it.weekStart == LocalDate.ofEpochDay(weekStart).toString() }
     val stat = a.weeks.firstOrNull { it.weekStart == weekStart }
 
-    var hours by remember(weekStart, existing) {
-        mutableStateOf(existing?.hoursDone?.let { "%.1f".format(it) } ?: "%.1f".format((stat?.doneMinutes ?: 0) / 60.0))
-    }
-    var energy by remember(weekStart, existing) { mutableStateOf(existing?.energy ?: 3) }
-    var wentWell by remember(weekStart, existing) { mutableStateOf(existing?.wentWell ?: "") }
-    var blockers by remember(weekStart, existing) { mutableStateOf(existing?.blockers ?: "") }
-    var learned by remember(weekStart, existing) { mutableStateOf(existing?.learned ?: "") }
-    var links by remember(weekStart, existing) { mutableStateOf(existing?.links ?: "") }
-    var nextFocus by remember(weekStart, existing) { mutableStateOf(existing?.nextFocus ?: "") }
+    // The draft lives in AppState so it survives leaving the tab; it is dropped on save.
+    val draft = app.reviewDrafts[weekStart] ?: ReviewDraft.initial(existing, stat?.doneMinutes ?: 0)
+    fun edit(f: (ReviewDraft) -> ReviewDraft) { app.reviewDrafts[weekStart] = f(draft) }
+    val hours = draft.hours
+    val energy = draft.energy
+    val wentWell = draft.wentWell
+    val blockers = draft.blockers
+    val learned = draft.learned
+    val links = draft.links
+    val nextFocus = draft.nextFocus
     var savedNote by remember(weekStart) { mutableStateOf<String?>(null) }
 
     ScreenColumn {
@@ -72,7 +73,7 @@ fun ReviewScreen(app: AppState) {
                             val ws = thisWeek - 7L * back
                             FilterChip(
                                 selected = weekStart == ws,
-                                onClick = { weekStart = ws },
+                                onClick = { app.reviewWeek = ws },
                                 label = { Text(if (back == 0) "This week" else if (back == 1) "Last week" else "${fmtShort(ws)}") },
                             )
                         }
@@ -88,7 +89,7 @@ fun ReviewScreen(app: AppState) {
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(
                             value = hours,
-                            onValueChange = { hours = it.filter { c -> c.isDigit() || c == '.' }.take(5) },
+                            onValueChange = { v -> edit { it.copy(hours = v.filter { c -> c.isDigit() || c == '.' }.take(5)) } },
                             label = { Text("Hours actually done") },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
@@ -97,16 +98,16 @@ fun ReviewScreen(app: AppState) {
                             Subtle("Energy", size = 12)
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 (1..5).forEach { n ->
-                                    FilterChip(selected = energy == n, onClick = { energy = n }, label = { Text("$n") })
+                                    FilterChip(selected = energy == n, onClick = { edit { it.copy(energy = n) } }, label = { Text("$n") })
                                 }
                             }
                         }
                     }
-                    Field("What went well", wentWell) { wentWell = it }
-                    Field("What got in the way", blockers) { blockers = it }
-                    Field("What I learned", learned) { learned = it }
-                    Field("Links (write-ups, repos, notes)", links) { links = it }
-                    Field("Focus for next week", nextFocus) { nextFocus = it }
+                    Field("What went well", wentWell) { v -> edit { it.copy(wentWell = v) } }
+                    Field("What got in the way", blockers) { v -> edit { it.copy(blockers = v) } }
+                    Field("What I learned", learned) { v -> edit { it.copy(learned = v) } }
+                    Field("Links (write-ups, repos, notes)", links) { v -> edit { it.copy(links = v) } }
+                    Field("Focus for next week", nextFocus) { v -> edit { it.copy(nextFocus = v) } }
                     Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Button(onClick = {
                             app.saveReview(
@@ -120,6 +121,7 @@ fun ReviewScreen(app: AppState) {
                                     savedAt = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")),
                                 )
                             )
+                            app.reviewDrafts.remove(weekStart)
                             savedNote = "Saved. It is now part of the memory folder."
                         }) { Text(if (existing == null) "Save review" else "Update review") }
                         savedNote?.let { Subtle(it, Modifier.padding(start = 14.dp)) }
@@ -134,7 +136,7 @@ fun ReviewScreen(app: AppState) {
                 if (app.reviews.isEmpty()) Subtle("Your saved reviews will appear here.")
                 app.reviews.forEach { r ->
                     val ws = LocalDate.parse(r.weekStart).toEpochDay()
-                    Panel(Modifier.fillMaxWidth().clickable { weekStart = ws }) {
+                    Panel(Modifier.fillMaxWidth().clickable { app.reviewWeek = ws }) {
                         Text("Week of ${fmtShort(ws)}", fontWeight = FontWeight.SemiBold)
                         Subtle("${"%.1f".format(r.hoursDone)} h  ·  energy ${r.energy}/5")
                         if (r.learned.isNotBlank()) {
@@ -163,4 +165,20 @@ private fun Field(label: String, value: String, onChange: (String) -> Unit) {
         maxLines = 6,
         modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
     )
+}
+
+/** Unsaved text of one weekly review; kept in AppState per week so it survives leaving the tab. */
+data class ReviewDraft(
+    val hours: String, val energy: Int, val wentWell: String, val blockers: String,
+    val learned: String, val links: String, val nextFocus: String,
+) {
+    companion object {
+        /** What the form shows when nothing has been typed yet: the saved review, or the plan's done hours. */
+        fun initial(existing: WeeklyReview?, doneMinutes: Int) = ReviewDraft(
+            hours = "%.1f".format(existing?.hoursDone ?: (doneMinutes / 60.0)),
+            energy = existing?.energy ?: 3,
+            wentWell = existing?.wentWell ?: "", blockers = existing?.blockers ?: "", learned = existing?.learned ?: "",
+            links = existing?.links ?: "", nextFocus = existing?.nextFocus ?: "",
+        )
+    }
 }
