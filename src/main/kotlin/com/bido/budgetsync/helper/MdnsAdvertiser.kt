@@ -14,11 +14,16 @@ class MdnsAdvertiser(private val port: Int) {
     companion object {
         const val SERVICE_TYPE = "_budgetsync._tcp.local."
         private val VIRTUAL = Regex("vethernet|virtual|vmware|vbox|hyper-v|bluetooth|loopback|tailscale|wsl|docker", RegexOption.IGNORE_CASE)
+        /** Windows' Mobile Hotspot runs on "Microsoft Wi-Fi Direct Virtual Adapter", a real network the phone can be on. */
+        private val WIFI_DIRECT = Regex("wi-?fi direct virtual", RegexOption.IGNORE_CASE)
+
+        /** True for VM, VPN and other adapters a phone cannot reach, judged by the adapter's display name plus name. */
+        internal fun isVirtualName(name: String): Boolean = VIRTUAL.containsMatchIn(WIFI_DIRECT.replace(name, ""))
 
         /** IPv4 addresses on real, running, multicast-capable adapters (skips VM and VPN adapters). */
         fun lanAddresses(): Set<Inet4Address> = try {
             NetworkInterface.getNetworkInterfaces().toList()
-                .filter { it.isUp && !it.isLoopback && it.supportsMulticast() && !it.isVirtual && !VIRTUAL.containsMatchIn(it.displayName + it.name) }
+                .filter { it.isUp && !it.isLoopback && it.supportsMulticast() && !it.isVirtual && !isVirtualName(it.displayName + it.name) }
                 .flatMap { it.inetAddresses.toList() }
                 .filterIsInstance<Inet4Address>()
                 .filter { !it.isLinkLocalAddress }
