@@ -74,8 +74,13 @@ fun niceMax(v: Double): Double {
 /** Short axis numbers: 1.2k, 340. */
 fun compact(v: Double): String = when {
     Math.abs(v) >= 1000 -> String.format(java.util.Locale.US, "%.1fk", v / 1000).replace(".0k", "k")
-    else -> v.toLong().toString()
+    else -> plainNumber(v)
 }
+
+/** A whole number as an integer, anything else with up to two decimals and no trailing zeros: 3, 1.25, 0.5. */
+fun plainNumber(v: Double): String =
+    if (v == Math.rint(v)) v.toLong().toString()
+    else String.format(java.util.Locale.US, "%.2f", v).trimEnd('0').trimEnd('.')
 
 @Composable
 fun ChartLegend(items: List<Pair<String, Color>>, modifier: Modifier = Modifier) {
