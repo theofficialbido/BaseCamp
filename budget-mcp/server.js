@@ -23,7 +23,7 @@ const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 function money(n) {
   if (typeof n !== 'number' || !isFinite(n)) return 'n/a';
-  const r = Math.round(n * 100) / 100;
+  const r = Math.round(n * 100) / 100 || 0;   // || 0 turns -0 (a tiny negative rounded away) into 0, never "-0 EGP"
   return r.toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' EGP';
 }
 const pct = (x) => (Math.round(x * 10) / 10) + '%';
