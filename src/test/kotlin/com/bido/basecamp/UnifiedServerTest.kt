@@ -90,6 +90,21 @@ class UnifiedServerTest {
     }
 
     @Test
+    fun unsignedRequestsAreRefusedBeforeTheBodyAndSlowRequestsTimeOut() {
+        start()
+        // announces a 1 MB body and never sends it: a server that read the body first would wait here forever
+        java.net.Socket("127.0.0.1", server!!.boundPort).use { s ->
+            s.soTimeout = 5_000
+            s.getOutputStream().write("POST /api/todo/sync HTTP/1.1\r\nHost: x\r\nContent-Length: 1000000\r\n\r\n".toByteArray())
+            s.getOutputStream().flush()
+            val status = s.getInputStream().bufferedReader().readLine()
+            assertTrue(status.contains(" 401 "), status)
+        }
+        // the JDK server's request timeout is on, so slow clients cannot hold every worker
+        assertTrue((System.getProperty("sun.net.httpserver.maxReqTime")?.toLongOrNull() ?: -1) > 0)
+    }
+
+    @Test
     fun signedRepliesProveTheCodeAndCannotBeReplayed() {
         val base = start()
         val nonce = RequestSigner.newNonce()

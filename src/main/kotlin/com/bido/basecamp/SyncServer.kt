@@ -52,6 +52,9 @@ class SyncServer(
 
     fun start() {
         if (server != null) return
+        // The JDK server never times out a request by default, so a few connections that send their headers slowly would
+        // hold all four workers and lock the phones out. Read once, when the first server is created; seconds.
+        if (System.getProperty(MAX_REQ_TIME) == null) System.setProperty(MAX_REQ_TIME, "60")
         val s = HttpServer.create(InetSocketAddress(port), 0)
         s.createContext("/api/ping") { ex -> handle(ex) { reply(ex, 200, """{"ok":true,"app":"BaseCamp"}""") } }
         s.createContext("/api/todo/sync") { ex ->
@@ -95,6 +98,12 @@ class SyncServer(
         try {
             if (!isLocal(ex.remoteAddress.address)) {
                 reply(ex, 403, """{"ok":false,"error":"local network only"}""")
+                return
+            }
+            // Unsigned requests are turned away before their (up to 16 MB) body is read.
+            val h = ex.requestHeaders
+            if (h.getFirst(RequestSigner.TIME) == null || h.getFirst(RequestSigner.NONCE) == null || h.getFirst(RequestSigner.SIG) == null) {
+                reply(ex, 401, """{"ok":false,"error":"bad code"}""")
                 return
             }
             // The body is part of the signature, so read it here and hand the handlers a copy.
@@ -161,6 +170,7 @@ class SyncServer(
     private fun reply(ex: HttpExchange, status: Int, json: String) = rawReply(ex, status, json)
 
     companion object {
+        private const val MAX_REQ_TIME = "sun.net.httpserver.maxReqTime"
 
         /** Loopback, private, link-local, IPv6 unique-local, and 100.64/10 (Tailscale). */
         fun isLocal(a: InetAddress): Boolean {
