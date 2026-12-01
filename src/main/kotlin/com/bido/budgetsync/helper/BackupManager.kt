@@ -31,16 +31,20 @@ class BackupManager(
                 Files.size(workbook) == Files.size(latest) && Files.mismatch(workbook, latest) == -1L
             if (age < minAge || unchanged) return null
         }
+        val target = dir.resolve(prefix + now.format(stamp) + ".xlsx")
+        // Copied under a temp name and moved into place, so a copy cut short never counts as the latest backup.
+        val tmp = dir.resolve(target.fileName.toString() + ".tmp")
         return try {
             Files.createDirectories(dir)
-            val target = dir.resolve(prefix + now.format(stamp) + ".xlsx")
-            Files.copy(workbook, target)
+            Files.copy(workbook, tmp, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
             // Windows keeps the original's modified time on a copy; stamp the real backup time so "how old is the last
             // backup" and "has the workbook changed since" are answered correctly.
-            Files.setLastModifiedTime(target, java.nio.file.attribute.FileTime.from(java.time.Instant.now()))
+            Files.setLastModifiedTime(tmp, java.nio.file.attribute.FileTime.from(java.time.Instant.now()))
+            Files.move(tmp, target)
             prune()
             target
         } catch (_: java.io.IOException) {
+            runCatching { Files.deleteIfExists(tmp) }
             null   // locked right now (Excel, OneDrive): the next check tries again
         }
     }

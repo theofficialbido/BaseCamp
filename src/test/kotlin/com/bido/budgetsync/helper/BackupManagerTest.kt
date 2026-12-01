@@ -80,4 +80,18 @@ class BackupManagerTest {
     fun missingWorkbookIsSkipped() {
         assertNull(manager().runIfNeeded(LocalDateTime.now()))
     }
+
+    @Test
+    fun aCopyThatFailsLeavesNoBackupAndNoTempBehind() {
+        write("v1".repeat(10_000))
+        // Excel holds a lock on the open workbook; on Windows the copy then fails part-way.
+        java.nio.channels.FileChannel.open(workbook, java.nio.file.StandardOpenOption.WRITE).use { ch ->
+            ch.lock().use {
+                val m = manager()
+                if (m.runIfNeeded(LocalDateTime.now()) != null) return   // not a mandatory-locking OS: nothing to check
+                assertTrue(m.backups().isEmpty())
+                assertTrue(!Files.isDirectory(backups) || Files.list(backups).use { s -> s.count() } == 0L)
+            }
+        }
+    }
 }
