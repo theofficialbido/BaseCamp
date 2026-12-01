@@ -20,3 +20,24 @@ class ReviewDraftTest {
         assertEquals(12.5, d.hours.replace(',', '.').toDouble(), 0.0)
     }
 }
+
+class ReviewHoursTest {
+    @Test fun commaAndDotBothParse() {
+        assertEquals(2.5, ReviewDraft.parseHours("2,5")!!, 0.0)
+        assertEquals(2.5, ReviewDraft.parseHours(" 2.5 ")!!, 0.0)
+    }
+
+    @Test fun nonNumbersAreRejectedNotSavedAsZero() {
+        assertEquals(null, ReviewDraft.parseHours("1.2.3"))
+        assertEquals(null, ReviewDraft.parseHours(""))
+        assertEquals(null, ReviewDraft.parseHours("."))
+    }
+
+    @Test fun formFormatIgnoresTheDefaultLocale() {
+        val old = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale.GERMANY)
+            assertEquals("2.5", ReviewDraft.initial(null, 150).hours)
+        } finally { java.util.Locale.setDefault(old) }
+    }
+}

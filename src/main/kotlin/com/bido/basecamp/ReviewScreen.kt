@@ -89,7 +89,7 @@ fun ReviewScreen(app: AppState) {
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(
                             value = hours,
-                            onValueChange = { v -> edit { it.copy(hours = v.filter { c -> c.isDigit() || c == '.' }.take(5)) } },
+                            onValueChange = { v -> edit { it.copy(hours = v.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(5)) } },
                             label = { Text("Hours actually done") },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
@@ -114,7 +114,7 @@ fun ReviewScreen(app: AppState) {
                                 WeeklyReview(
                                     weekStart = LocalDate.ofEpochDay(weekStart).toString(),
                                     planWeekNo = stat?.weekNo,
-                                    hoursDone = hours.toDoubleOrNull() ?: 0.0,
+                                    hoursDone = ReviewDraft.parseHours(hours) ?: 0.0,
                                     energy = energy,
                                     wentWell = wentWell, blockers = blockers, learned = learned,
                                     links = links, nextFocus = nextFocus,
@@ -123,7 +123,8 @@ fun ReviewScreen(app: AppState) {
                             )
                             app.reviewDrafts.remove(weekStart)
                             savedNote = "Saved. It is now part of the memory folder."
-                        }) { Text(if (existing == null) "Save review" else "Update review") }
+                        }, enabled = ReviewDraft.parseHours(hours) != null) { Text(if (existing == null) "Save review" else "Update review") }
+                        if (ReviewDraft.parseHours(hours) == null) Subtle("Enter the hours as a number, like 12.5.", Modifier.padding(start = 14.dp))
                         savedNote?.let { Subtle(it, Modifier.padding(start = 14.dp)) }
                     }
                 }
@@ -138,7 +139,7 @@ fun ReviewScreen(app: AppState) {
                     val ws = LocalDate.parse(r.weekStart).toEpochDay()
                     Panel(Modifier.fillMaxWidth().clickable { app.reviewWeek = ws }) {
                         Text("Week of ${fmtShort(ws)}", fontWeight = FontWeight.SemiBold)
-                        Subtle("${"%.1f".format(r.hoursDone)} h  ·  energy ${r.energy}/5")
+                        Subtle("${String.format(java.util.Locale.US, "%.1f", r.hoursDone)} h  ·  energy ${r.energy}/5")
                         if (r.learned.isNotBlank()) {
                             Text(
                                 r.learned.trim(),
@@ -173,9 +174,12 @@ data class ReviewDraft(
     val learned: String, val links: String, val nextFocus: String,
 ) {
     companion object {
+        /** The hours field as a number; a comma counts as a decimal point. Null when it is not a number (nothing is saved then). */
+        fun parseHours(text: String): Double? = text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 }
+
         /** What the form shows when nothing has been typed yet: the saved review, or the plan's done hours. */
         fun initial(existing: WeeklyReview?, doneMinutes: Int) = ReviewDraft(
-            hours = "%.1f".format(existing?.hoursDone ?: (doneMinutes / 60.0)),
+            hours = String.format(java.util.Locale.US, "%.1f", existing?.hoursDone ?: (doneMinutes / 60.0)),
             energy = existing?.energy ?: 3,
             wentWell = existing?.wentWell ?: "", blockers = existing?.blockers ?: "", learned = existing?.learned ?: "",
             links = existing?.links ?: "", nextFocus = existing?.nextFocus ?: "",
