@@ -40,13 +40,38 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.lazy.LazyListState
 import com.bido.basecamp.budget.BudgetView
+import com.bido.basecamp.budget.EntryKind
 import com.bido.basecamp.budget.CategoryLine
 import com.bido.basecamp.budget.INCOME
 import com.bido.basecamp.budget.PhoneEntry
 import com.bido.basecamp.budget.PhoneSummary
 import com.bido.basecamp.budget.TRANSFER
 import java.time.YearMonth
+
+/**
+ * What the Budget tabs remember while a category or account page is open on top (or another tab is shown), so Back
+ * returns to the same filters, month and scroll position.
+ */
+class BudgetUiState {
+    var recentFilter by mutableStateOf<String?>(null)
+    var query by mutableStateOf("")
+    var monthPick by mutableStateOf<Int?>(0)
+    var kind by mutableStateOf<EntryKind?>(null)
+    var account by mutableStateOf<String?>(null)
+    val entriesList = LazyListState()
+    private var historyPick by mutableStateOf<YearMonth?>(null)
+    private var historyBase by mutableStateOf<YearMonth?>(null)
+
+    /** The month History shows: the one picked, unless the phone has moved on to a new month since. */
+    fun historyMonth(current: YearMonth): YearMonth = historyPick?.takeIf { historyBase == current } ?: current
+
+    fun selectHistoryMonth(current: YearMonth, picked: YearMonth) {
+        historyBase = current
+        historyPick = picked
+    }
+}
 
 /** A page opened from the Budget pages, like the phone's category and account screens. Esc or the back arrow closes it. */
 sealed class BudgetRoute {
@@ -342,7 +367,7 @@ internal fun CategoryCard(t: CategoryLine, onClick: () -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RecentSection(v: BudgetView, nav: Nav) {
-    var filter by remember { mutableStateOf<String?>(null) }
+    var filter by nav.budgetUi::recentFilter
     SectionHeader("Recent", action = "All entries", onAction = { nav.go(Page.BUDGET, 2) })
     val options = listOf<String?>(null, INCOME, TRANSFER) + v.budget.categories.map { it.name }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {

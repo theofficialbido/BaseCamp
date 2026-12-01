@@ -55,6 +55,8 @@ class Nav {
     var budgetTab by mutableStateOf(0)
     /** A category or account page open over the Budget tabs, or null. */
     var budgetRoute by mutableStateOf<BudgetRoute?>(null)
+    /** The Budget tabs' filters, month and scroll, kept while a category or account page is open. */
+    val budgetUi = BudgetUiState()
 
     fun go(p: Page, tab: Int? = null) {
         page = p

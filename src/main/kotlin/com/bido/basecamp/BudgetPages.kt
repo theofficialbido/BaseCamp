@@ -71,7 +71,8 @@ import java.util.Locale
 @Composable
 internal fun BudgetHistory(app: AppState, nav: Nav) {
     val v = app.budgetView ?: return NoBudget(app, nav, "History and trends")
-    var selected by remember(v.month) { mutableStateOf(v.month) }
+    val ui = nav.budgetUi
+    val selected = ui.historyMonth(v.month)
     val points = remember(v) { v.history(6) }
     val current = remember(v, selected) { v.lines(selected) }
     val previous = remember(v, selected) { v.lines(selected.minusMonths(1)) }
@@ -121,7 +122,7 @@ internal fun BudgetHistory(app: AppState, nav: Nav) {
                                     "Click a month to look at it.", style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = Spacing.md),
                                 )
-                                MonthBars(points, selected) { selected = it }
+                                MonthBars(points, selected) { ui.selectHistoryMonth(v.month, it) }
                                 Row(Modifier.padding(top = Spacing.md), horizontalArrangement = Arrangement.spacedBy(Spacing.lg)) {
                                     LegendDot(MaterialTheme.colorScheme.primary.copy(alpha = 0.45f), "Spent")
                                     LegendDot(incomeColor(), "Received")
@@ -441,10 +442,11 @@ internal fun AccountPage(app: AppState, nav: Nav, route: BudgetRoute.Account) {
 @Composable
 internal fun BudgetEntries(app: AppState, nav: Nav) {
     val v = app.budgetView ?: return NoBudget(app, nav, "Entries")
-    var query by remember { mutableStateOf("") }
-    var monthPick by remember { mutableStateOf<Int?>(0) }
-    var kind by remember { mutableStateOf<EntryKind?>(null) }
-    var account by remember { mutableStateOf<String?>(null) }
+    val ui = nav.budgetUi
+    var query by ui::query
+    var monthPick by ui::monthPick
+    var kind by ui::kind
+    var account by ui::account
     val months = remember(v) { v.history(6).map { it.month }.reversed() }
     val month = monthPick?.let { months.getOrNull(it) }
     val q = query.trim().lowercase()
@@ -499,7 +501,8 @@ internal fun BudgetEntries(app: AppState, nav: Nav) {
             Column(Modifier.padding(horizontal = Spacing.screen)) { EmptyNote("No entries match these filters.") }
         } else {
             LazyColumn(
-                Modifier.fillMaxSize().padding(horizontal = Spacing.screen),
+                state = ui.entriesList,
+                modifier = Modifier.fillMaxSize().padding(horizontal = Spacing.screen),
                 verticalArrangement = Arrangement.spacedBy(Spacing.sm),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = Spacing.md),
             ) {
