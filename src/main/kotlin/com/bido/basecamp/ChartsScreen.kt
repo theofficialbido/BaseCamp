@@ -107,7 +107,7 @@ private fun WeeklyBars(weeks: List<WeekStat>, today: Long) {
             val v = niceMax * i / 4
             val y = top + plotH - plotH * (v / niceMax)
             drawLine(grid, Offset(left, y), Offset(size.width, y), strokeWidth = 1f)
-            drawText(measurer, "${v.toInt()}h", Offset(0f, y - 8.dp.toPx()), TextStyle(color = labelColor, fontSize = 10.sp))
+            drawText(measurer, plainNumber(v.toDouble()) + "h", Offset(0f, y - 8.dp.toPx()), TextStyle(color = labelColor, fontSize = 10.sp))
         }
         val slot = plotW / weeks.size
         val barW = (slot * 0.34f).coerceAtMost(14.dp.toPx())
@@ -151,7 +151,7 @@ private fun CumulativeLines(weeks: List<WeekStat>, today: Long) {
             val v = niceMax * i / 4
             val y = top + plotH - plotH * (v / niceMax)
             drawLine(grid, Offset(left, y), Offset(left + plotW, y), strokeWidth = 1f)
-            drawText(measurer, "${v.toInt()}h", Offset(0f, y - 8.dp.toPx()), TextStyle(color = labelColor, fontSize = 10.sp))
+            drawText(measurer, plainNumber(v.toDouble()) + "h", Offset(0f, y - 8.dp.toPx()), TextStyle(color = labelColor, fontSize = 10.sp))
         }
         fun x(i: Int) = left + if (weeks.size == 1) plotW / 2 else plotW * i / (weeks.size - 1)
         fun y(min: Int) = top + plotH - plotH * (min / 60f / niceMax)
@@ -199,7 +199,7 @@ private fun OverdueLine(history: List<DaySummary>) {
             val v = niceMax * i / 2
             val y = top + plotH - plotH * (v / niceMax)
             drawLine(grid, Offset(left, y), Offset(left + plotW, y), strokeWidth = 1f)
-            drawText(measurer, "${v.toInt()}h", Offset(0f, y - 8.dp.toPx()), TextStyle(color = labelColor, fontSize = 10.sp))
+            drawText(measurer, plainNumber(v.toDouble()) + "h", Offset(0f, y - 8.dp.toPx()), TextStyle(color = labelColor, fontSize = 10.sp))
         }
         val path = Path()
         history.forEachIndexed { i, h ->
