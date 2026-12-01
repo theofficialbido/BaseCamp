@@ -173,6 +173,17 @@ class DesktopTest {
         }
     }
 
+    @Test
+    fun anUnreadableSettingsFileIsKeptBeforeDefaultsReplaceIt() {
+        val dir = DataDir(tmp.newFolder("data"))
+        dir.settingsFile.writeText("{\"token\":\"ABCDEFGHJKMNPQRS\",\"port\":")   // cut off mid-write
+        val s = AppSettings.load(dir)
+        assertEquals(AppSettings.DEFAULT_PORT, s.port)
+        val kept = dir.root.listFiles()!!.filter { it.name.startsWith("settings.json.bad-") }
+        assertEquals(1, kept.size)
+        assertEquals("{\"token\":\"ABCDEFGHJKMNPQRS\",\"port\":", kept.single().readText())
+    }
+
     @Suppress("FunctionName")
     private fun File_settings(dir: DataDir, memoryDir: String) {
         AppSettings("TESTCODE", 0, memoryDir, com.bido.basecamp.theme.ThemeMode.LIGHT).save(dir)

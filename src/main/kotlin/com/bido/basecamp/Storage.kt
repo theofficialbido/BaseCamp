@@ -118,7 +118,18 @@ data class AppSettings(
 
         fun load(dir: DataDir): AppSettings {
             // Editors on Windows like to add a byte-order mark; tolerate it.
-            val o = runCatching { JSONObject(dir.settingsFile.readText().trimStart('﻿')) }.getOrNull()
+            fun read() = runCatching { JSONObject(dir.settingsFile.readText().trimStart('﻿')) }.getOrNull()
+            var o = read()
+            if (o == null && dir.settingsFile.exists()) {
+                // Maybe locked for a moment (antivirus, backup): try again before giving up on it.
+                runCatching { Thread.sleep(200) }
+                o = read()
+                // Still unreadable: the defaults below are saved over it (a new code means pairing again), so keep a copy.
+                if (o == null) runCatching {
+                    val stamp = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"))
+                    Files.copy(dir.settingsFile.toPath(), File(dir.root, "settings.json.bad-$stamp").toPath(), StandardCopyOption.REPLACE_EXISTING)
+                }
+            }
             val settings = AppSettings(
                 // Codes from before signed requests (8 letters) are too short to sign with: make a new one, pair again.
                 token = o?.optString("token").orEmpty().takeIf { RequestSigner.normalize(it).length >= TOKEN_LENGTH } ?: newToken(),
