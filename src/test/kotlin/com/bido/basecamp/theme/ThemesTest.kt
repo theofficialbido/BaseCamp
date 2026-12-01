@@ -145,4 +145,11 @@ class ThemesTest {
         assertEquals("ocean", Themes.nearestPreset(0xFF0B6BA8.toInt()).id)
         assertEquals("graphite", Themes.nearestPreset(0xFF808080.toInt()).id)
     }
+
+    @Test fun aGreyCustomAccentGivesAGreyBannerAndSurfaces() {
+        val t = Themes.custom(0xFF4E4E4E.toInt())
+        listOf(t.bannerStart, t.bannerEnd, t.light.background, t.light.surfaceContainerHighest, t.dark.background, t.dark.surface).forEach {
+            assertTrue("${Themes.hex(it)} should be grey", Themes.toHsl(it)[1] < 0.05f)
+        }
+    }
 }
