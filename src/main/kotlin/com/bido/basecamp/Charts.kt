@@ -187,7 +187,7 @@ fun GroupedBarChart(
         ChartEmpty(emptyText)
         return
     }
-    val measurer = rememberTextMeasurer()
+    val measurer = rememberTextMeasurer(cacheSize = 32)
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
     val markColor = ThemePrimary
     val grid = MaterialTheme.colorScheme.surfaceVariant
@@ -234,7 +234,7 @@ fun LineChart(
         ChartEmpty(emptyText)
         return
     }
-    val measurer = rememberTextMeasurer()
+    val measurer = rememberTextMeasurer(cacheSize = 32)
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
     val markColor = ThemePrimary
     val grid = MaterialTheme.colorScheme.surfaceVariant

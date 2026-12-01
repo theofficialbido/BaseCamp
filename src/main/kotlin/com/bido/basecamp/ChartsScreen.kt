@@ -88,7 +88,7 @@ fun ChartsSection(app: AppState) {
 
 @Composable
 private fun WeeklyBars(weeks: List<WeekStat>, today: Long) {
-    val measurer = rememberTextMeasurer()
+    val measurer = rememberTextMeasurer(cacheSize = 32)
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
     val grid = MaterialTheme.colorScheme.surfaceVariant
     val planned = PlannedColor
@@ -135,7 +135,7 @@ private fun CumulativeLines(weeks: List<WeekStat>, today: Long) {
     val planned = PlannedColor
     val doneColor = ThemeSecondary
     val markColor = ThemePrimary
-    val measurer = rememberTextMeasurer()
+    val measurer = rememberTextMeasurer(cacheSize = 32)
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
     val grid = MaterialTheme.colorScheme.surfaceVariant
     val currentWeek = Analyzer.weekStart(today)
@@ -184,7 +184,7 @@ private fun CumulativeLines(weeks: List<WeekStat>, today: Long) {
 
 @Composable
 private fun OverdueLine(history: List<DaySummary>) {
-    val measurer = rememberTextMeasurer()
+    val measurer = rememberTextMeasurer(cacheSize = 32)
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
     val grid = MaterialTheme.colorScheme.surfaceVariant
     Canvas(Modifier.fillMaxWidth().height(180.dp)) {
