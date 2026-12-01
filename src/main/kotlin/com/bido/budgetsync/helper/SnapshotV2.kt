@@ -15,7 +15,8 @@ import java.util.Locale
  * snapshot.json and writes briefs. Never touches the workbook.
  */
 object SnapshotStoreV2 {
-    /** Stores [rawJson] atomically, writes sync-status.json and the briefs. Returns receivedAt (epoch ms). */
+    /** Stores [rawJson] atomically, writes sync-status.json and the briefs. Returns receivedAt (epoch ms). One sync at a time. */
+    @Synchronized
     fun receive(dataDir: Path, rawJson: String, root: JsonNode, receivedAt: Long = System.currentTimeMillis()): Long {
         writeAtomic(dataDir.resolve("snapshot.json"), rawJson)
         val status = ObjectMapper().createObjectNode().apply {

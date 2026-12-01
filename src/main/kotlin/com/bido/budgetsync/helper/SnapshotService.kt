@@ -17,10 +17,18 @@ import java.util.Locale
 /** Writes [text] to [file] through a temp file, so a crash never leaves a half-written file behind. */
 fun writeAtomic(file: Path, text: String) {
     file.parent?.let { Files.createDirectories(it) }
-    val tmp = file.resolveSibling(file.fileName.toString() + ".tmp")
-    Files.write(tmp, text.toByteArray(StandardCharsets.UTF_8))
-    Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING)
+    // A unique temp name, so two writers of the same file (overlapping phone syncs) never trip over each other's temp.
+    val tmp = Files.createTempFile(file.toAbsolutePath().parent, file.fileName.toString() + ".", ".tmp")
+    try {
+        Files.write(tmp, text.toByteArray(StandardCharsets.UTF_8))
+        // Windows cannot replace one file from two threads at once (AccessDenied / FileAlreadyExists), so moves take turns.
+        synchronized(moveLock) { Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING) }
+    } finally {
+        Files.deleteIfExists(tmp)
+    }
 }
+
+private val moveLock = Any()
 
 /**
  * Takes one snapshot from the phone: keeps it as the redundancy copy, writes the briefing files, and applies whatever the
