@@ -66,6 +66,8 @@ object BriefWriterV2 {
         val atRisk = sum.path("atRisk").toList()
         val todays = entries.filter { it.text("day") == today && it.text("kind") == "EXPENSE" }
             .sortedByDescending { it.path("createdAt").asLong(0) }
+        // Without a summary the phone sent no total, so add up today's expenses instead of printing 0.
+        val spentToday = if (hasSummary) sum.path("spentToday").asDouble(0.0) else todays.sumOf { it.path("amount").asDouble(0.0) }
         val weekStart = runCatching { LocalDate.parse(today).minusDays(6).toString() }.getOrDefault("")
         val recent = entries.filter { it.text("day") >= weekStart && it.text("day") <= today.ifBlank { "9999" } }
             .sortedWith(compareByDescending<JsonNode> { it.text("day") }.thenByDescending { it.path("createdAt").asLong(0) })
@@ -102,7 +104,7 @@ object BriefWriterV2 {
         }
         md.appendLine()
         md.appendLine("## Spent today")
-        md.appendLine("Total: ${sum.path("spentToday").money()} EGP")
+        md.appendLine("Total: ${money(spentToday)} EGP")
         todays.forEach { md.appendLine("- " + entryLine(it)) }
         if (todays.isEmpty()) md.appendLine("- Nothing yet.")
         if (hasSummary) {
@@ -132,7 +134,7 @@ object BriefWriterV2 {
         out.put("appVersion", appVersion)
         out.put("today", today)
         out.set<JsonNode>("accounts", root.path("accounts").deepCopy<JsonNode>())
-        out.put("spentToday", sum.path("spentToday").asDouble(0.0))
+        out.put("spentToday", spentToday)
         out.putArray("todaysExpenses").also { a -> todays.forEach { a.add(it.deepCopy<JsonNode>()) } }
         if (hasSummary) out.set<JsonNode>("summary", sum.deepCopy<JsonNode>())
         out.putArray("watch").also { a -> watch.forEach { a.add(it.deepCopy<JsonNode>()) } }

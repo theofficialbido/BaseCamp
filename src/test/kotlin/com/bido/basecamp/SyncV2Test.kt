@@ -128,4 +128,14 @@ class SyncV2Test {
         BriefWriterV2.write(out, ObjectMapper().readTree(clean), 1796030869000L)
         assertTrue(Files.readString(out.resolve("budget.md")).contains("Nothing to watch right now"))
     }
+
+    @Test
+    fun briefWithoutSummaryAddsUpTodaysExpenses() {
+        val out = Files.createTempDirectory("brief-v2c")
+        val root = ObjectMapper().readTree(sample()) as com.fasterxml.jackson.databind.node.ObjectNode
+        root.remove("summary")
+        BriefWriterV2.write(out, root, 1796030869000L)
+        assertTrue(Files.readString(out.resolve("budget.md")).contains("Total: 320 EGP"))
+        assertEquals(320.0, ObjectMapper().readTree(Files.readString(out.resolve("budget.json")))["spentToday"].asDouble(), 0.0)
+    }
 }
