@@ -34,13 +34,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bido.basecamp.budget.money
 import com.bido.basecamp.budget.moneyWhole
-import java.time.LocalDate
-import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private fun greeting(): String {
-    val h = LocalTime.now().hour
+private fun greeting(h: Int): String {
     return when {
         h < 12 -> "Good morning"
         h < 18 -> "Good afternoon"
@@ -51,13 +48,14 @@ private fun greeting(): String {
 /** The welcome screen: one card per project, today at a glance, and what needs attention. */
 @Composable
 fun HomeScreen(app: AppState, nav: Nav) {
+    val now = java.time.LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(app.nowMillis), java.time.ZoneId.systemDefault())
     ScreenColumn {
         BrandHeader(
-            greeting(), LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.ENGLISH)),
+            greeting(now.hour), now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.ENGLISH)),
             actions = {
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     val phone = app.lastSyncMillis
-                    SourceChip("ToDo phone", phoneFreshness(phone), phone?.let { ago(it) })
+                    SourceChip("ToDo phone", phoneFreshness(phone, app.nowMillis), phone?.let { ago(it, app.nowMillis) })
                     val bphone = app.budgetPhoneMillis
                     SourceChip("Budget phone", app.budgetFresh(), bphone?.let { ago(it, app.budgetNow) })
                 }

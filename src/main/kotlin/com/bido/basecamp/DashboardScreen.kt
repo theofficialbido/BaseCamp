@@ -64,7 +64,7 @@ fun DashboardScreen(app: AppState, onOpenSettings: () -> Unit) {
                     }
                     Column(horizontalAlignment = Alignment.End) {
                         StatusPill(a.status)
-                        SourceChip("Phone", phoneFreshness(last), last?.let { ago(it) }, Modifier.padding(top = 8.dp))
+                        SourceChip("Phone", phoneFreshness(last, app.nowMillis), last?.let { ago(it, app.nowMillis) }, Modifier.padding(top = 8.dp))
                     }
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -101,9 +101,9 @@ fun DashboardScreen(app: AppState, onOpenSettings: () -> Unit) {
                 }
             }
 
-            if (last != null && System.currentTimeMillis() - last > 24L * 60 * 60 * 1000) {
+            if (last != null && app.nowMillis - last > 24L * 60 * 60 * 1000) {
                 Panel(Modifier.fillMaxWidth()) {
-                    Text("Phone data is ${ago(last)}", fontWeight = FontWeight.SemiBold, color = Warn)
+                    Text("Phone data is ${ago(last, app.nowMillis)}", fontWeight = FontWeight.SemiBold, color = Warn)
                     Subtle("Progress below may be out of date. Open the phone app on the same Wi-Fi to refresh.")
                 }
             }

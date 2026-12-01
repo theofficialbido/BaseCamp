@@ -132,7 +132,7 @@ private fun ProjectGroup(
 private fun SourceStatus(app: AppState, compact: Boolean) {
     val phone = app.lastSyncMillis
     val rows = listOf(
-        Triple("ToDo phone", phoneFreshness(phone), phone?.let { ago(it) }),
+        Triple("ToDo phone", phoneFreshness(phone), phone?.let { ago(it, app.nowMillis) }),
         Triple("Budget phone", app.budgetFresh(), app.budgetPhoneMillis?.let { ago(it, app.budgetNow) }),
     )
     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {

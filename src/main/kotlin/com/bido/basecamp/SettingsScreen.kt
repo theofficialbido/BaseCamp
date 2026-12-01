@@ -88,7 +88,7 @@ fun SettingsScreen(app: AppState) {
                 val status = when {
                     app.serverError != null -> app.serverError!!
                     app.serverRunning -> "Listening on port ${app.settings.port}." +
-                        (app.lastSyncMillis?.let { " Last sync ${ago(it)}." } ?: " Waiting for the phone.")
+                        (app.lastSyncMillis?.let { " Last sync ${ago(it, app.nowMillis)}." } ?: " Waiting for the phone.")
                     else -> "Not running."
                 }
                 Text(

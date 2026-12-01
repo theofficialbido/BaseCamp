@@ -42,6 +42,9 @@ class AppState(
         private set
     var history by mutableStateOf<List<DaySummary>>(emptyList())
         private set
+    /** The wall clock, moved by [tick] once a minute, so "5 min ago" and the stale warnings keep up while a page stays open. */
+    var nowMillis by mutableStateOf(System.currentTimeMillis())
+        private set
     var reviews by mutableStateOf<List<WeeklyReview>>(emptyList())
         private set
     /** Unsaved weekly-review text per week, so leaving the Review tab does not lose it; cleared on save. */
@@ -181,6 +184,8 @@ class AppState(
     fun tick() {
         val now = LocalDate.now().toEpochDay()
         if (now != today) today = now
+        val t = System.currentTimeMillis()
+        if (t / 60_000 != nowMillis / 60_000) nowMillis = t
     }
 
     // ---- settings -------------------------------------------------------------------------------------------

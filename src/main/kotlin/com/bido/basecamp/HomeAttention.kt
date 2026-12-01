@@ -15,8 +15,8 @@ fun attentionItems(app: AppState, limit: Int = 5): List<Attention> {
     val snap = app.snapshot
 
     val last = app.lastSyncMillis
-    if (snap != null && last != null && System.currentTimeMillis() - last > PHONE_STALE_MS) {
-        out += Attention("Phone data is " + ago(last) + ". Open the ToDo app on the same Wi-Fi.", Warn, Page.SETTINGS)
+    if (snap != null && last != null && app.nowMillis - last > PHONE_STALE_MS) {
+        out += Attention("Phone data is " + ago(last, app.nowMillis) + ". Open the ToDo app on the same Wi-Fi.", Warn, Page.SETTINGS)
     }
     if (a.overdueTasks.isNotEmpty()) {
         val n = a.overdueTasks.size

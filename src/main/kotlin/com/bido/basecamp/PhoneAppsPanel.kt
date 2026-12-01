@@ -180,7 +180,7 @@ private fun PhoneAppCard(app: AppState, a: PhoneApp, i: PhoneAppInfo) {
             Column {
                 Subtle("On the phone", size = 12)
                 Text(i.phone?.build?.label ?: "Not reported yet", fontFamily = FontFamily.Monospace, fontSize = 14.sp)
-                i.phone?.let { Subtle("Built " + whenText(it.build.builtAt) + ", seen " + ago(it.seenAt), size = 12) }
+                i.phone?.let { Subtle("Built " + whenText(it.build.builtAt) + ", seen " + ago(it.seenAt, app.nowMillis), size = 12) }
             }
             DevVersionColumn(i.devVersion, i.sourceChangedAt)
         }
