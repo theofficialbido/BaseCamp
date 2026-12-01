@@ -300,10 +300,11 @@ class AppState(
                 val lower = part.lowercase()
                 if (lower.contains("write-up")) {
                     Regex("#(\\d+)-#?(\\d+)").find(part)?.let {
-                        val a = it.groupValues[1].toInt()
-                        val b = it.groupValues[2].toInt()
-                        if (b >= a && b - a < 20) (a..b).forEach(writeUps::add)
-                    } ?: Regex("#(\\d+)").findAll(part).forEach { writeUps.add(it.groupValues[1].toInt()) }
+                        // Numbers too big for an Int are skipped; a throw here would fail every sync from then on.
+                        val a = it.groupValues[1].toIntOrNull()
+                        val b = it.groupValues[2].toIntOrNull()
+                        if (a != null && b != null && b >= a && b - a < 20) (a..b).forEach(writeUps::add)
+                    } ?: Regex("#(\\d+)").findAll(part).forEach { m -> m.groupValues[1].toIntOrNull()?.let(writeUps::add) }
                     return@forEachIndexed
                 }
                 val kind = when {

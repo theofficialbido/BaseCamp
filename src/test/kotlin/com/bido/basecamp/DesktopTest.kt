@@ -158,6 +158,21 @@ class DesktopTest {
         }
     }
 
+    @Test
+    fun aHugeWriteUpNumberInThePlanDoesNotBreakSyncs() {
+        val dir = DataDir(tmp.newFolder("data"))
+        File_settings(dir, tmp.newFolder("memory").path)
+        val app = AppState(dir, autoPollBudget = false)
+        try {
+            val odd = plan.copy(phases = listOf(PlanPhase("P1", "Linux", 10, 90, "Learn Linux", "Write-up #99999999999 and #3, Write-up #1-#99999999999", "")))
+            app.receive(SyncSnapshot("Pixel", 1_000, today, 7, listOf(act(1, -1, 60, true)), odd))
+            app.flush()
+            assertEquals(listOf("Write-up #3"), app.portfolio.map { it.title })
+        } finally {
+            app.shutdown()
+        }
+    }
+
     @Suppress("FunctionName")
     private fun File_settings(dir: DataDir, memoryDir: String) {
         AppSettings("TESTCODE", 0, memoryDir, com.bido.basecamp.theme.ThemeMode.LIGHT).save(dir)
