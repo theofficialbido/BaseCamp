@@ -24,8 +24,13 @@ If the data is stale (more than a day old), say so in the headline. Use only the
 
 try {
     $claude = Join-Path $env:USERPROFILE '.local\bin\claude.exe'
+    # With 'Stop', PowerShell 5.1 turns any line claude writes to stderr (an update or deprecation notice) into a
+    # terminating error and the review would be thrown away; judge the run by its exit code instead.
+    $ErrorActionPreference = 'Continue'
     $review = & $claude -p $prompt --allowedTools 'mcp__budget__daily_review,mcp__budget__budget_overview' --model sonnet 2>> $log
-    if ($LASTEXITCODE -ne 0 -or -not $review) { throw "claude exited with $LASTEXITCODE" }
+    $code = $LASTEXITCODE
+    $ErrorActionPreference = 'Stop'
+    if ($code -ne 0 -or -not $review) { throw "claude exited with $code" }
     $text = ($review -join "`n").Trim()
     Set-Content -Path $out -Value $text -Encoding utf8
     $headline = ($text -split "`n" | Where-Object { $_.Trim() } | Select-Object -First 1).Trim('#', ' ', '*')
