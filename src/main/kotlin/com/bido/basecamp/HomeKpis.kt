@@ -13,7 +13,8 @@ import com.bido.basecamp.budget.moneyWhole
 @Composable
 fun HomeKpis(app: AppState, nav: Nav) {
     val a = app.analysis
-    val b = app.budgetAnalysis
+    val b = app.budgetView
+    val s = b?.summary
     val due = app.snapshot?.tasks.orEmpty().filter { !it.isMilestone && it.dueDay == app.today }
     val done = due.count { it.done }
     val w = a.thisWeek
@@ -37,15 +38,15 @@ fun HomeKpis(app: AppState, nav: Nav) {
             tone = if (a.overdueTasks.isEmpty()) null else a.status.color(),
         )
         StatTile(
-            "Left to spend", b?.let { money(it.forecast.leftToSpend) } ?: "-",
+            "Left to spend", b?.leftToSpend?.let { money(it) } ?: "-",
             tile(Modifier.weight(1f)) { nav.go(Page.BUDGET, 0) },
-            hint = b?.let { plural(it.forecast.daysLeft, "day") + " left" } ?: "No budget data",
-            tone = if (b != null && b.forecast.leftToSpend < 0) Bad else null,
+            hint = s?.let { "From your accounts · " + plural(it.daysLeft, "day") + " left" } ?: "No budget data",
+            tone = if ((b?.leftToSpend ?: 0.0) < 0) Bad else null,
         )
         StatTile(
-            "Spent today", b?.let { money(it.spentToday) } ?: "-",
+            "Spent today", s?.let { money(it.spentToday) } ?: "-",
             tile(Modifier.weight(1f)) { nav.go(Page.BUDGET, 2) },
-            hint = b?.let { "Safe per day: " + moneyWhole(it.forecast.safePerDay, down = true) } ?: "No budget data",
+            hint = s?.let { "Safe per day: " + moneyWhole(it.safePerDay, down = true) } ?: "No budget data",
         )
     }
 }

@@ -1,8 +1,7 @@
 package com.bido.basecamp
 
-import com.bido.basecamp.budget.BudgetCalc
 import com.bido.basecamp.budget.BudgetFetch
-import com.bido.basecamp.budget.BudgetState
+import com.bido.basecamp.budget.BudgetMapping
 import com.bido.basecamp.budget.PhoneSnapshot
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.junit.Assert.assertEquals
@@ -10,8 +9,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.time.LocalDate
-import java.time.YearMonth
 
 /** The Budget pages show the phone's version 2 snapshot, and "Live" means the phone really synced recently. */
 class BudgetPhoneTest {
@@ -19,7 +16,7 @@ class BudgetPhoneTest {
 
     private val hour = 60L * 60 * 1000
     private val now = 1_800_000_000_000L
-    private fun ok(receivedAt: Long) = BudgetFetch.Ok(BudgetState.fromSnapshotV2(ObjectMapper().readTree(sample(2)))!!, receivedAt)
+    private fun ok(receivedAt: Long) = BudgetFetch.Ok(BudgetMapping.fromSnapshot(ObjectMapper().readTree(sample(2))), receivedAt)
 
     private fun sample(version: Int?) = """
         {${if (version != null) "\"version\":$version," else ""}"device":"phone","appVersion":"1.16","generatedAt":1796030869000,"today":"2026-11-30","futureField":1,
@@ -94,38 +91,14 @@ class BudgetPhoneTest {
         assertTrue(PhoneSnapshot.read(tmp.root.toPath()) is BudgetFetch.Error)
     }
 
-    // ---- version 2 -> BudgetState ----
+    // The mapping itself is covered by budget/BudgetMappingTest.
 
-    @Test fun mapsSnapshotToBudgetState() {
-        val s = BudgetState.fromSnapshotV2(ObjectMapper().readTree(sample(2)))
-        assertEquals("2026-11", s.month)
-        // Transfers are neither spending nor income; income is kept apart from the spending log.
-        assertEquals(listOf(320.0, 1000.0), s.log.map { it.amount })
-        assertEquals("Dinner", s.log[0].description)
-        assertEquals("Spinneys", s.log[1].description)   // blank description falls back to the place
-        assertEquals(listOf(15000.0), s.incomeLog.map { it.amount })
-        assertEquals("Salary", s.incomeLog.single().source)
-        // Totals are the phone's own.
-        assertEquals(3000.0, s.total.planned, 0.0)
-        assertEquals(1320.0, s.total.actual, 0.0)
-        assertEquals(15000.0, s.incomeReceived, 0.0)
-        assertEquals(2450.0, s.leftAfterActual, 0.0)
-        assertEquals(listOf("OK", "OVER"), s.tracker.map { it.status })
-        assertEquals(0.8, s.watchAt, 0.0)
-        assertEquals(listOf("QNB", "Cash"), s.accounts.map { it.name })
-        assertEquals(7450.5, s.accounts.first().balance, 0.0)
-        assertTrue(s.closings.single().reset)
-    }
-
-    @Test fun analysisQuotesThePhonesLeftToSpendAndMatchesItsTotals() {
-        val s = BudgetState.fromSnapshotV2(ObjectMapper().readTree(sample(2)))
-        val a = BudgetCalc.analyze(s, LocalDate.of(2026, 11, 30))
-        assertEquals(YearMonth.of(2026, 11), a.month)
-        assertEquals(2450.0, a.forecast.leftToSpend, 0.0)
-        assertEquals(2450.0, a.summary.left, 0.0)
-        assertEquals(300.0, a.summary.carriedIn, 0.0)
-        assertEquals(1320.0, a.summary.total.actual, 0.0)    // from the entries, equal to summary.spent
-        assertEquals(15000.0, a.summary.incomeReceived, 0.0)
-        assertEquals(3000.0, a.summary.total.planned, 0.0)
+    @Test fun versionTwoMapsToThePhonesModel() {
+        write("snapshot.json", sample(2))
+        status(now)
+        val b = (PhoneSnapshot.read(tmp.root.toPath()) as BudgetFetch.Ok).budget
+        assertEquals(2450.0, b.summary!!.leftToSpend, 0.0)
+        assertEquals(4, b.entries.size)
+        assertEquals(listOf("QNB", "Cash"), b.accounts.map { it.name })
     }
 }

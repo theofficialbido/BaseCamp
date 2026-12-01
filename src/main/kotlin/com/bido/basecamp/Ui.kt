@@ -1,7 +1,6 @@
 package com.bido.basecamp
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,10 +17,10 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,32 +36,37 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.bido.basecamp.theme.ThemeChoice
+import com.bido.basecamp.theme.Themes
 
-val Indigo = Color(0xFF4553C4)
-val Teal = Color(0xFF00897B)
+// The ToDo progress statuses (on track, slightly behind, behind). Status colours are semantic: they never follow the theme.
 val Good = Color(0xFF2E9E6B)
 val Warn = Color(0xFFD99A1E)
 val Bad = Color(0xFFD64545)
 
-private val Light = lightColorScheme(
-    primary = Indigo, secondary = Teal,
-    background = Color(0xFFF4F5FA), surface = Color.White,
-    surfaceVariant = Color(0xFFE8EAF6), onSurfaceVariant = Color(0xFF5F6477),
-    outlineVariant = Color(0xFFE1E4F0),
-)
-private val Dark = darkColorScheme(
-    primary = Color(0xFF9FA8F0), onPrimary = Color(0xFF10131A), secondary = Color(0xFF4DB6AC),
-    background = Color(0xFF10131A), surface = Color(0xFF1B1F2A),
-    surfaceVariant = Color(0xFF2A2F3E), onSurfaceVariant = Color(0xFFA6ABBD),
-    outlineVariant = Color(0xFF30364A),
-)
+/** The theme's accent: charts, links and selection (it was a fixed indigo before themes). */
+val ThemePrimary: Color
+    @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.primary
 
+/** The theme's second colour: ToDo's "done" series and the heatmap. */
+val ThemeSecondary: Color
+    @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.secondary
+
+/**
+ * The whole app's theme, the same engine as the Budget phone app (theme/Themes.kt): [choice] picks light, dark or the
+ * Windows setting and the colour theme (a preset or a custom accent). Every screen reads it through
+ * MaterialTheme.colorScheme, [LocalBrand] (the banner gradient) and [LocalDark].
+ */
 @Composable
-fun AppTheme(dark: Boolean, content: @Composable () -> Unit) {
-    val scheme = if (dark) Dark else Light
-    MaterialTheme(colorScheme = scheme, typography = AppTypography) {
-        // Text without its own color takes this one; without it Compose falls back to black, unreadable in dark mode.
-        CompositionLocalProvider(LocalContentColor provides scheme.onBackground, content = content)
+fun AppTheme(choice: ThemeChoice, dark: Boolean, content: @Composable () -> Unit) {
+    val spec = remember(choice.preset, choice.accent, choice.bannerStart, choice.bannerEnd) { Themes.resolve(choice) }
+    val scheme = remember(spec, dark) { spec.scheme(dark).toColorScheme(dark) }
+    val brand = remember(spec, dark) { brandOf(spec, dark) }
+    CompositionLocalProvider(LocalBrand provides brand, LocalDark provides dark) {
+        MaterialTheme(colorScheme = scheme, typography = AppTypography, shapes = AppShapes) {
+            // Text without its own color takes this one; without it Compose falls back to black, unreadable in dark mode.
+            CompositionLocalProvider(LocalContentColor provides scheme.onBackground, content = content)
+        }
     }
 }
 
@@ -95,28 +99,30 @@ class AppIconPainter : Painter() {
             lineTo(w * 0.46f, w * 0.61f)
             lineTo(w * 0.63f, w * 0.41f)
         }
-        drawPath(p, Teal, style = Stroke(width = w * 0.065f, cap = StrokeCap.Round))
+        drawPath(p, Color(0xFF00897B), style = Stroke(width = w * 0.065f, cap = StrokeCap.Round))
     }
 }
 
+/**
+ * The banner at the top of a page, in the theme's gradient (white text on it stays readable in every theme).
+ * [BrandHeader] is the phone-style version with a title, subtitle, back arrow and actions; this one takes any content.
+ */
 @Composable
-fun GradientHeader(modifier: Modifier = Modifier, colors: List<Color> = listOf(Indigo, Teal), content: @Composable () -> Unit) {
+fun GradientHeader(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Box(
         modifier
-            .fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 20.dp)
-            .background(
-                Brush.linearGradient(colors),
-                RoundedCornerShape(24.dp),
-            )
+            .fillMaxWidth().padding(start = Spacing.xl, end = Spacing.xl, top = 20.dp)
+            .background(LocalBrand.current.gradient, RoundedCornerShape(Corners.banner))
             .padding(horizontal = 28.dp, vertical = 22.dp),
     ) { content() }
 }
 
+/** The plain card every section sits on: the phone's AppCard (20 dp corners, a hairline, no shadow) with padding. */
 @Composable
 fun Panel(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Card(
         modifier = modifier,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(Corners.card),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
@@ -130,7 +136,7 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(
         text,
         style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurface,
         modifier = modifier.padding(bottom = 8.dp),
     )
 }
@@ -140,16 +146,17 @@ fun Subtle(text: String, modifier: Modifier = Modifier, size: Int = 13) {
     Text(text, fontSize = size.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier)
 }
 
+/** A quiet figure-over-label on the banner (the phone's HeaderTile). */
 @Composable
 fun HeaderStat(label: String, value: String, modifier: Modifier = Modifier) {
     Column(
         modifier
-            .background(Color.White.copy(alpha = 0.16f), RoundedCornerShape(18.dp))
+            .background(Color.White.copy(alpha = 0.12f), RoundedCornerShape(Corners.tile))
             .padding(vertical = 14.dp, horizontal = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(value, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        Text(label, color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp, textAlign = TextAlign.Center)
+        Text(value, color = OnBanner, style = MaterialTheme.typography.headlineSmall)
+        Text(label, color = OnBannerMuted, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
     }
 }
 
@@ -159,8 +166,10 @@ fun Bar(fraction: Float, color: Color, modifier: Modifier = Modifier) {
         progress = { fraction.coerceIn(0f, 1f) },
         modifier = modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
         color = color,
-        trackColor = MaterialTheme.colorScheme.surfaceVariant,
+        trackColor = color.copy(alpha = 0.16f),
         strokeCap = StrokeCap.Round,
+        gapSize = 0.dp,
+        drawStopIndicator = {},
     )
 }
 
@@ -187,11 +196,3 @@ fun StatusPill(status: TrackStatus) {
 fun ScreenColumn(content: @Composable () -> Unit) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { content() }
 }
-
-/** Slightly tighter, heavier headings than the Material defaults, so pages scan faster. */
-private val AppTypography = androidx.compose.material3.Typography(
-    titleLarge = androidx.compose.ui.text.TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold),
-    titleMedium = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.1.sp),
-    bodyLarge = androidx.compose.ui.text.TextStyle(fontSize = 15.sp),
-    bodyMedium = androidx.compose.ui.text.TextStyle(fontSize = 14.sp),
-)

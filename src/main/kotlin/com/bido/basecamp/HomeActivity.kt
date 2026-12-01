@@ -18,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.bido.basecamp.budget.BudgetCalc
 import com.bido.basecamp.budget.money
 import java.time.LocalDate
 import java.util.Locale
@@ -50,9 +49,9 @@ fun ActivityPanel(app: AppState) {
     val finished = app.snapshot?.tasks.orEmpty().filter { it.done && it.completedDay != null }
     val perDay = days.map { d -> finished.filter { it.completedDay == d.toEpochDay() } }
     val todoValues = perDay.map { if (todoMode == 0) it.size.toDouble() else it.sumOf { t -> t.plannedMinutes ?: 0 } / 60.0 }
-    val b = app.budgetAnalysis
-    val spend = b?.let { BudgetCalc.spendBetween(it.entries, from, today) }
-    val spendValues = spend?.let { s -> if (budgetMode == 0) s.map { it.spent } else BudgetCalc.cumulative(s) }
+    val b = app.budgetView
+    val spend = b?.spendBetween(from, today)
+    val spendValues = spend?.let { s -> if (budgetMode == 0) s else s.runningFold(0.0) { acc, v -> acc + v }.drop(1) }
 
     Panel(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -60,7 +59,7 @@ fun ActivityPanel(app: AppState) {
                 SectionTitle("Activity")
                 Subtle(
                     "Last " + range + " days: " + plural(perDay.sumOf { it.size }, "task") + " done" +
-                        (spend?.let { ", " + money(it.sumOf { d -> d.spent }) + " spent" } ?: ""),
+                        (spend?.let { ", " + money(it.sum()) + " spent" } ?: ""),
                     size = 13,
                 )
             }
@@ -74,7 +73,7 @@ fun ActivityPanel(app: AppState) {
                         Chips(listOf("Tasks", "Hours"), todoMode) { todoMode = it }
                     }
                     GroupedBarChart(
-                        labels, listOf(Series(if (todoMode == 0) "Tasks done" else "Hours done", Teal, todoValues)),
+                        labels, listOf(Series(if (todoMode == 0) "Tasks done" else "Hours done", ThemeSecondary, todoValues)),
                         height = ChartHeight, labelEvery = every,
                         tipFormat = { if (todoMode == 0) plural(it.toInt(), "task") else String.format(Locale.US, "%.1fh", it) },
                         emptyText = "Finish a task and it shows up here.", hoverIndex = hover, onHover = { hover = it },
@@ -91,13 +90,13 @@ fun ActivityPanel(app: AppState) {
                         ChartEmpty(app.budgetStatusText(), ChartHeight)
                     } else if (budgetMode == 0) {
                         GroupedBarChart(
-                            labels, listOf(Series("Spent", Indigo, spendValues)), height = ChartHeight, labelEvery = every,
+                            labels, listOf(Series("Spent", ThemePrimary, spendValues)), height = ChartHeight, labelEvery = every,
                             tipFormat = { money(it) }, emptyText = "No spending in this period.",
                             hoverIndex = hover, onHover = { hover = it },
                         )
                     } else {
                         LineChart(
-                            labels, listOf(Series("Spent", Indigo, spendValues)), height = ChartHeight, labelEvery = every,
+                            labels, listOf(Series("Spent", ThemePrimary, spendValues)), height = ChartHeight, labelEvery = every,
                             tipFormat = { money(it) }, emptyText = "No spending in this period.",
                             hoverIndex = hover, onHover = { hover = it },
                         )

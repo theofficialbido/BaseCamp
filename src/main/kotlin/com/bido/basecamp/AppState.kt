@@ -6,10 +6,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.bido.todo.sync.SyncJson
 import com.bido.todo.sync.SyncSnapshot
-import com.bido.basecamp.budget.BudgetAnalysis
-import com.bido.basecamp.budget.BudgetCalc
 import com.bido.basecamp.budget.BudgetFetch
-import com.bido.basecamp.budget.BudgetState
+import com.bido.basecamp.budget.BudgetView
+import com.bido.basecamp.budget.PhoneBudget
+import com.bido.basecamp.theme.ThemeChoice
+import com.bido.basecamp.theme.ThemeMode
+import com.bido.basecamp.theme.ThemeSource
 import com.bido.basecamp.budget.PhoneSnapshot
 import com.bido.budgetsync.helper.MdnsAdvertiser
 import java.util.concurrent.TimeUnit
@@ -53,7 +55,7 @@ class AppState(
     val analysis: Analysis by derivedStateOf { Analyzer.analyze(snapshot, today) }
 
     // ---- Budget (the phone's version 2 snapshot, read from the files BaseCamp stored when the phone synced) ----
-    var budgetState by mutableStateOf<BudgetState?>(null)
+    var budget by mutableStateOf<PhoneBudget?>(null)
         private set
     /** The outcome of the latest poll, or null before the first one finishes. */
     var budgetFetch by mutableStateOf<BudgetFetch?>(null)
@@ -65,9 +67,17 @@ class AppState(
         private set
     fun budgetFresh(): Freshness = budgetFreshness(budgetFetch, budgetNow)
     fun budgetStatusText(): String = budgetFetchMessage(budgetFetch, budgetNow)
-    val budgetAnalysis: BudgetAnalysis? by derivedStateOf {
-        budgetState?.let { BudgetCalc.analyze(it, LocalDate.ofEpochDay(today)) }
+    /** The Budget pages' view of the phone's data (its own figures, plus history worked out from its entries). */
+    val budgetView: BudgetView? by derivedStateOf {
+        budget?.let { BudgetView(it, LocalDate.ofEpochDay(today)) }
     }
+
+    /** The theme to draw everywhere: the phone's when "Follow my phone's theme" is on and it sent one, else BaseCamp's own. */
+    val themeChoice: ThemeChoice by derivedStateOf {
+        ThemeSource.effective(settings.ownTheme, settings.followPhoneTheme, budget?.theme)
+    }
+    /** True while the colours come from the phone. */
+    val themeFromPhone: Boolean by derivedStateOf { ThemeSource.followsPhone(settings.followPhoneTheme, budget?.theme) }
 
     private var budgetService = BudgetService(workbookPathOrDefault(settings.workbookPath), budgetDataDir)
 
@@ -176,8 +186,21 @@ class AppState(
         startServer()
     }
 
-    fun setTheme(theme: ThemeChoice) {
+    fun setTheme(theme: ThemeMode) {
         settings = settings.copy(theme = theme).also { it.save(dir) }
+    }
+
+    fun setThemePreset(preset: String) {
+        settings = settings.copy(themePreset = preset).also { it.save(dir) }
+    }
+
+    /** Picks Custom with [accent]. */
+    fun setThemeAccent(accent: Int) {
+        settings = settings.copy(themePreset = com.bido.basecamp.theme.Themes.CUSTOM, themeAccent = accent).also { it.save(dir) }
+    }
+
+    fun setFollowPhoneTheme(on: Boolean) {
+        settings = settings.copy(followPhoneTheme = on).also { it.save(dir) }
     }
 
     fun setMemoryDir(path: String) {
@@ -221,9 +244,9 @@ class AppState(
         val result = PhoneSnapshot.read(budgetDataDir)
         lastSignature = sig
         when (result) {
-            is BudgetFetch.Ok -> budgetState = result.state
+            is BudgetFetch.Ok -> budget = result.budget
             // Nothing from the phone yet (or only the retired version 1 format): no data, never an old workbook's numbers.
-            BudgetFetch.Waiting -> budgetState = null
+            BudgetFetch.Waiting -> budget = null
             // Unreadable: keep showing what was last read, flagged Offline.
             is BudgetFetch.Error -> Unit
         }

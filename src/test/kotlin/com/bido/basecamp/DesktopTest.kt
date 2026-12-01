@@ -160,6 +160,6 @@ class DesktopTest {
 
     @Suppress("FunctionName")
     private fun File_settings(dir: DataDir, memoryDir: String) {
-        AppSettings("TESTCODE", 0, memoryDir, ThemeChoice.LIGHT).save(dir)
+        AppSettings("TESTCODE", 0, memoryDir, com.bido.basecamp.theme.ThemeMode.LIGHT).save(dir)
     }
 }

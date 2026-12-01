@@ -2,66 +2,86 @@ package com.bido.basecamp
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.bido.basecamp.budget.AccountRow
-import com.bido.basecamp.budget.BudgetCalc
-import com.bido.basecamp.budget.CategorySummary
-import com.bido.basecamp.budget.money
-import com.bido.basecamp.budget.moneyWhole
+import com.bido.basecamp.budget.BudgetView
+import com.bido.basecamp.budget.CategoryLine
+import com.bido.basecamp.budget.INCOME
+import com.bido.basecamp.budget.PhoneEntry
+import com.bido.basecamp.budget.PhoneSummary
+import com.bido.basecamp.budget.TRANSFER
 import java.time.YearMonth
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
-/** The BudgetSync project: Overview, Spending and Transactions as tabs. */
+/** A page opened from the Budget pages, like the phone's category and account screens. Esc or the back arrow closes it. */
+sealed class BudgetRoute {
+    data class Category(val name: String, val month: YearMonth? = null) : BudgetRoute()
+    data class Account(val name: String) : BudgetRoute()
+}
+
+/**
+ * The Budget project, laid out like the phone app: Overview (the phone's Home), History (its History and trends) and
+ * Entries (everything it sent), with category and account pages opened on top. Read-only: the phone is the source of truth.
+ */
 @Composable
 fun BudgetPage(app: AppState, nav: Nav) {
-    Column(Modifier.fillMaxSize()) {
-        if (LocalCompact.current) PageTabs(BudgetTabs, nav.budgetTab) { nav.budgetTab = it }
-        when (nav.budgetTab) {
-            0 -> BudgetOverview(app, nav)
-            1 -> BudgetSpending(app, nav)
-            else -> BudgetTransactions(app, nav)
-        }
-    }
-}
-
-internal fun monthTitle(m: YearMonth): String = m.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH))
-internal fun monthShort(m: YearMonth): String = m.format(DateTimeFormatter.ofPattern("MMM", Locale.ENGLISH))
-
-internal fun statusColor(status: String): Color = when (status) {
-    "OVER" -> Bad
-    "WATCH" -> Warn
-    "UNPLANNED" -> NeutralGrey
-    else -> Good
-}
-
-@Composable
-internal fun BudgetHeader(app: AppState, title: String, subtitle: String) {
-    GradientHeader(colors = BudgetGradient) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(title, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                Text(subtitle, color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp)
+    CompositionLocalProvider(LocalPhoneBudget provides app.budget) {
+        Column(Modifier.fillMaxSize()) {
+            val route = nav.budgetRoute
+            if (LocalCompact.current && route == null) PageTabs(BudgetTabs, nav.budgetTab) { nav.go(Page.BUDGET, it) }
+            when (route) {
+                is BudgetRoute.Category -> CategoryPage(app, nav, route)
+                is BudgetRoute.Account -> AccountPage(app, nav, route)
+                null -> when (nav.budgetTab) {
+                    0 -> BudgetOverview(app, nav)
+                    1 -> BudgetHistory(app, nav)
+                    else -> BudgetEntries(app, nav)
+                }
             }
-            val last = app.budgetPhoneMillis
-            SourceChip("Budget phone", app.budgetFresh(), last?.let { ago(it, app.budgetNow) })
-            RefreshButton { app.refreshBudget() }
         }
     }
+}
+
+/** The freshness chip ("Budget phone · Live") and the refresh button, for the right of every Budget banner. */
+@Composable
+internal fun BudgetHeaderActions(app: AppState) {
+    SourceChip("Budget phone", app.budgetFresh(), app.budgetPhoneMillis?.let { ago(it, app.budgetNow) })
+    HeaderAction(Icons.Rounded.Refresh, "Refresh now (F5)") { app.refreshBudget() }
 }
 
 /** Shown above the Budget pages whenever the data is not live, with what happened and what to do. */
@@ -83,125 +103,291 @@ internal fun BudgetStatusBanner(app: AppState, nav: Nav) {
     }
 }
 
+internal const val NoBudgetData =
+    "The phone has not sent its budget yet. Open the Budget app on the same Wi-Fi as this laptop; the numbers appear here by themselves."
+
+/** The page body when there is nothing to show yet. */
+@Composable
+internal fun NoBudget(app: AppState, nav: Nav, title: String) {
+    ScreenColumn {
+        BrandHeader(title, "Budget Tracker", actions = { BudgetHeaderActions(app) })
+        Column(Modifier.padding(Spacing.screen), verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
+            BudgetStatusBanner(app, nav)
+            EmptyState("No budget data yet", NoBudgetData, "Check again") { app.refreshBudget() }
+        }
+    }
+}
+
+/** Two columns on a wide window, one under the other on a narrow one. */
+@Composable
+internal fun TwoColumns(
+    left: @Composable ColumnScope.() -> Unit,
+    right: @Composable ColumnScope.() -> Unit,
+    leftWeight: Float = 1f,
+) {
+    if (LocalCompact.current) {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) { left(); right() }
+    } else {
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xl), verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(leftWeight), verticalArrangement = Arrangement.spacedBy(Spacing.md), content = left)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.md), content = right)
+        }
+    }
+}
+
+// ---- Overview: the phone's Home ---------------------------------------------------------------------------------
+
 @Composable
 private fun BudgetOverview(app: AppState, nav: Nav) {
-    val a = app.budgetAnalysis
+    val v = app.budgetView ?: return NoBudget(app, nav, "Budget")
     ScreenColumn {
-        BudgetHeader(app, "Budget", a?.let { monthTitle(it.month) } ?: "Budget Tracker")
-        Column(
-            Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            BudgetStatusBanner(app, nav)
-            if (a == null) {
-                EmptyState(
-                    "No budget data yet",
-                    "The phone has not sent its budget yet. Open the Budget app on the same Wi-Fi as this laptop; the numbers appear here by themselves.",
-                    "Check again",
-                ) { app.refreshBudget() }
-                return@Column
-            }
-            val f = a.forecast
-            val total = a.summary.total
-            a.pending?.let {
-                Banner(
-                    monthTitle(it.month) + " still needs a decision",
-                    "It ended with " + money(it.balance) + ". Choose on the phone whether to carry it over or start the new month at 0.",
-                    Warn,
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            BalanceBanner(app, v)
+            Column(
+                Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.lg),
+                verticalArrangement = Arrangement.spacedBy(Spacing.md),
+            ) {
+                BudgetStatusBanner(app, nav)
+                AccountsRow(v, nav)
+                val s = v.summary
+                if (s != null && (s.planned > 0 || s.leftToSpend != 0.0)) PaceCard(s)
+                TwoColumns(
+                    left = { CategoriesSection(v, nav) },
+                    right = { RecentSection(v, nav) },
                 )
             }
-            TileRow {
-                StatTile(
-                    "Left to spend", money(f.leftToSpend), Modifier.weight(1f),
-                    hint = if (a.summary.carriedIn != 0.0) "Incl. " + money(a.summary.carriedIn) + " carried in" else "This month",
-                    tone = if (f.leftToSpend < 0) Bad else null,
+        }
+    }
+}
+
+/**
+ * The banner: the month, one hero number (left to spend: the total of the four accounts, with a quiet caption saying
+ * so), a slim bar of spent against planned, and one quiet line with money in, money out and the days left.
+ */
+@Composable
+private fun BalanceBanner(app: AppState, v: BudgetView) {
+    val s = v.summary
+    BrandHeader(
+        title = monthLabel(v.month),
+        subtitle = s?.let { "${dateLabelLong(it.monthStart)} to ${dateLabelLong(it.monthEnd)}" },
+        actions = { BudgetHeaderActions(app) },
+    ) {
+        val hero: @Composable ColumnScope.() -> Unit = {
+            Text("Left to spend", color = OnBannerMuted, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = Spacing.sm))
+            val left = v.leftToSpend
+            Row(verticalAlignment = Alignment.Bottom) {
+                FitText(
+                    left?.let { egp(it) } ?: "—",
+                    style = MaterialTheme.typography.displaySmall,
+                    color = if (left != null && left < 0) onBannerStatus("OVER") else OnBanner,
+                    minFontSize = MaterialTheme.typography.titleLarge.fontSize,
+                    modifier = Modifier.weight(1f, fill = false).alignByBaseline(),
                 )
-                StatTile(
-                    "Spent", money(total.actual), Modifier.weight(1f), hint = "Out of " + money(total.planned) + " planned",
-                    tone = statusColor(total.status).takeIf { total.status != "OK" },
-                )
-                StatTile("Income received", money(a.summary.incomeReceived), Modifier.weight(1f), hint = "This month")
-                StatTile("Safe per day", moneyWhole(f.safePerDay, down = true), Modifier.weight(1f), hint = plural(f.daysLeft, "day") + " left")
-                val p = f.projectedTotal
-                StatTile(
-                    "Month-end projection", p?.let { moneyWhole(it) } ?: "-", Modifier.weight(1f),
-                    hint = if (p == null) "Needs " + plural(BudgetCalc.MIN_DAYS_FOR_PROJECTION, "day") + " of data" else "Plan: " + money(f.plannedTotal),
-                    tone = if (p != null && p > f.plannedTotal) Bad else null,
-                )
+                Text(" EGP", color = OnBannerMuted, style = MaterialTheme.typography.titleMedium, maxLines = 1, modifier = Modifier.alignByBaseline())
             }
-            AccountsPanel(a.state.accounts)
-            CategoriesPanel(a.summary.categories)
-            if (f.atRisk.isNotEmpty()) {
-                Panel(Modifier.fillMaxWidth()) {
-                    SectionTitle("On pace to go over plan")
-                    f.atRisk.forEach {
-                        Text(
-                            it.name + ": " + moneyWhole(it.projected) + " projected against " + money(it.planned) + " planned",
-                            color = Warn, fontWeight = FontWeight.Medium, modifier = Modifier.padding(vertical = 3.dp),
-                        )
-                    }
-                    Subtle("Based on your everyday rate so far. One-off big purchases are not counted as a habit.", Modifier.padding(top = 6.dp), 12)
+            Text(
+                if (v.budget.hasOpeningBalances) "From your ${v.budget.accounts.size} accounts" else "From your accounts · set starting balances on the phone",
+                color = OnBannerMuted, style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        val bar: @Composable ColumnScope.() -> Unit = {
+            if (s != null) {
+                val planned = s.planned
+                val spent = s.spent
+                val frac = if (planned <= 0) (if (spent > 0) 1f else 0f) else (spent / planned).toFloat()
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    HeaderProgress(frac, onBannerStatus(s.status), Modifier.weight(1f))
+                    Spacer(Modifier.width(Spacing.md))
+                    Text(
+                        if (planned > 0) "${egp(spent)} / ${egp(planned)}" else "${egp(spent)} spent",
+                        color = OnBannerMuted, style = MaterialTheme.typography.labelMedium, maxLines = 1,
+                    )
+                }
+                StatLine(
+                    listOf("${egp(s.received)} in", "${egp(spent)} out", plural(s.daysLeft, "day") + " left"),
+                    color = OnBannerMuted, modifier = Modifier.padding(top = Spacing.sm),
+                )
+                if (planned <= 0) {
+                    Text(
+                        "Set a plan in each category on the phone to see spent against planned.",
+                        color = OnBannerMuted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = Spacing.sm),
+                    )
                 }
             }
-            Panel(Modifier.fillMaxWidth()) {
-                SectionTitle("Spending through the month")
-                SpendLine(app)
+        }
+        if (LocalCompact.current) {
+            Column { hero(); Spacer(Modifier.size(Spacing.lg)); bar() }
+        } else {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Column(Modifier.weight(1f), content = hero)
+                Spacer(Modifier.width(Spacing.xxl))
+                Column(Modifier.weight(1f).padding(bottom = Spacing.xxs), content = bar)
             }
         }
     }
 }
 
-/** The phone's own account balances (QNB hub, HSBC, Telda, Cash), shown exactly as the phone reports them. */
+internal fun dateLabelLong(d: java.time.LocalDate): String =
+    d.format(java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.ENGLISH))
+
+/** The accounts as tiles under the banner, each with the look chosen on the phone. Click one to open it. */
 @Composable
-private fun AccountsPanel(accounts: List<AccountRow>) {
-    if (accounts.isEmpty()) return
-    TileRow {
-        accounts.forEach {
-            StatTile(it.name, money(it.balance), Modifier.weight(1f), hint = if (it.hub) "Hub account" else "Account", tone = if (it.balance < 0) Bad else null)
+private fun AccountsRow(v: BudgetView, nav: Nav) {
+    if (v.budget.accounts.isEmpty()) return
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        v.budget.accounts.forEach { a ->
+            AppCard(Modifier.weight(1f), onClick = { nav.openBudget(BudgetRoute.Account(a.name)) }, clickLabel = "Open ${a.name}") {
+                Row(Modifier.padding(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
+                    AccountBadge(a.name, size = 40.dp)
+                    Spacer(Modifier.width(Spacing.md))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            a.name + if (a.hub) "  ·  main" else "", style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                        FitText(
+                            egpPrecise(a.balance) + " EGP", style = MaterialTheme.typography.titleMedium,
+                            color = if (a.balance < -0.005) negativeColor() else MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** What you can spend per day to last the month, plus a warning only when something is off pace (the phone's own figures). */
+@Composable
+private fun PaceCard(s: PhoneSummary) {
+    val days = plural(s.daysLeft, "day")
+    AppCard {
+        Row(Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.md), verticalAlignment = Alignment.CenterVertically) {
+            TonalIcon(Icons.Rounded.Speed, MaterialTheme.colorScheme.primary, size = 36.dp, iconSize = 20.dp)
+            Spacer(Modifier.width(Spacing.md))
+            Column(Modifier.weight(1f)) {
+                if (s.leftToSpend <= 0) {
+                    Text("Nothing left to spend", style = MaterialTheme.typography.titleSmall)
+                    Text("$days to go. Add income on the phone when it arrives and this updates.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    Text(
+                        buildAnnotatedString {
+                            append("About ")
+                            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(egp(s.safePerDay)) }
+                            append(" EGP a day")
+                        },
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Normal),
+                    )
+                    Text("to last the $days left", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                val projected = s.projectedSpend
+                if (projected == null) {
+                    Text("Month-end projection not available yet", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    Text(
+                        "At this pace: ${egp(projected)} of ${egp(s.planned)} planned", style = MaterialTheme.typography.bodySmall,
+                        color = if (projected > s.planned) watchColor() else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                s.atRisk.firstOrNull()?.let { c ->
+                    val more = s.atRisk.size - 1
+                    Text(
+                        "${c.name} heading for ${egp(c.projected)} of ${egp(c.planned)}" + if (more > 0) " (+$more more)" else "",
+                        style = MaterialTheme.typography.bodySmall, color = watchColor(), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun CategoriesPanel(categories: List<CategorySummary>) {
-    Panel(Modifier.fillMaxWidth()) {
-        SectionTitle("Planned against actual")
-        HBarList(
-            categories.map {
-                HBarRow(
-                    label = it.name, value = it.actual, max = maxOf(it.planned, it.actual),
-                    marker = it.planned.takeIf { p -> p > 0 }, color = statusColor(it.status),
-                    trailing = money(it.actual) + " of " + money(it.planned), badge = it.status.takeIf { s -> s != "OK" },
+private fun CategoriesSection(v: BudgetView, nav: Nav) {
+    SectionHeader("Categories", action = "History", onAction = { nav.go(Page.BUDGET, 1) })
+    if (v.lines.isEmpty()) {
+        Subtle("No categories from the phone yet.")
+        return
+    }
+    v.lines.forEach { line -> CategoryCard(line) { nav.openBudget(BudgetRoute.Category(line.name)) } }
+}
+
+/** A category: its icon badge, "176 of 3,200 EGP", the status pill and a progress bar, in the phone's order. */
+@Composable
+internal fun CategoryCard(t: CategoryLine, onClick: () -> Unit) {
+    val color = statusColor(t.status)
+    val frac = if (t.planned <= 0) (if (t.actual > 0) 1f else 0f) else (t.actual / t.planned).toFloat()
+    AppCard(onClick = onClick, clickLabel = "Open ${t.name}") {
+        Column(Modifier.padding(start = Spacing.lg, end = Spacing.lg, top = Spacing.md, bottom = Spacing.md)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconBadge(t.name)
+                Spacer(Modifier.width(Spacing.md))
+                Column(Modifier.weight(1f)) {
+                    Text(t.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("${egp(t.actual)} of ${egp(t.planned)} EGP", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                }
+                Spacer(Modifier.width(Spacing.sm))
+                Pill(t.status, color)
+                Icon(
+                    Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = Spacing.xs).size(20.dp),
                 )
-            },
-            emptyText = "No categories from the phone yet.",
-        )
-        Subtle("The dark tick marks the plan. Color and the label both show the status.", Modifier.padding(top = 10.dp), 12)
+            }
+            CardProgress(frac, color, Modifier.padding(top = Spacing.md))
+        }
     }
 }
 
+/** The newest entries, filtered like the phone's chips, grouped by day. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SpendLine(app: AppState) {
-    val a = app.budgetAnalysis ?: return
-    val len = a.month.lengthOfMonth()
-    val days = BudgetCalc.dailySpend(a.entries, a.month, a.today)
-    val cum = BudgetCalc.cumulative(days)
-    val todayIdx = a.today.dayOfMonth - 1
-    val planned = a.summary.total.planned
-    val spent = List(len) { i -> if (i < cum.size) cum[i] else null }
-    val plan = List(len) { i -> planned * (i + 1) / len }
-    val series = ArrayList<Series>()
-    series += Series("Spent so far", Indigo, spent)
-    series += Series("Even pace of the plan", PlannedColor, plan)
-    val proj = a.forecast.projectedTotal
-    if (proj != null && todayIdx < len - 1 && cum.isNotEmpty()) {
-        val now = cum.last()
-        val span = (len - 1 - todayIdx).coerceAtLeast(1)
-        series += Series("Projection", Warn, List(len) { i -> if (i < todayIdx) null else now + (proj - now) * (i - todayIdx) / span }, dashed = true)
+private fun RecentSection(v: BudgetView, nav: Nav) {
+    var filter by remember { mutableStateOf<String?>(null) }
+    SectionHeader("Recent", action = "All entries", onAction = { nav.go(Page.BUDGET, 2) })
+    val options = listOf<String?>(null, INCOME, TRANSFER) + v.budget.categories.map { it.name }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        options.forEach { o ->
+            FilterChip(
+                selected = filter == o, onClick = { filter = o }, label = { Text(o ?: "All") },
+                modifier = Modifier.pointerHoverIcon(PointerIcon.Hand),
+            )
+        }
     }
-    ChartLegend(series.map { it.name to it.color })
-    LineChart(
-        labels = (1..len).map { it.toString() }, series = series, labelEvery = 5,
-        tipFormat = { money(it) }, markIndex = todayIdx, emptyText = "Log an expense and the line starts here.",
-    )
+    val all = v.newestFirst(v.budget.entries)
+    val shown = all.filter { filter == null || it.category.equals(filter, ignoreCase = true) }.take(40)
+    if (shown.isEmpty()) {
+        EmptyNote(if (all.isEmpty()) "Nothing here yet. Entries added on the phone show up here." else "Nothing in this filter.")
+    }
+    EntriesByDay(shown, nav)
+}
+
+/** Entries under "Today", "Yesterday", "Mon 28 Sep". Clicking one opens its category (a transfer opens the account it left). */
+@Composable
+internal fun EntriesByDay(entries: List<PhoneEntry>, nav: Nav, note: ((PhoneEntry) -> String?)? = null) {
+    BudgetView.byDay(entries).forEach { (day, list) ->
+        DayHeader(day)
+        list.forEach { e ->
+            Column {
+                EntryRow(e, onClick = { nav.openBudget(entryRoute(e)) })
+                note?.invoke(e)?.let {
+                    Text(
+                        it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = Spacing.md, top = Spacing.xxs),
+                    )
+                }
+            }
+        }
+    }
+}
+
+internal fun entryRoute(e: PhoneEntry): BudgetRoute =
+    if (e.isTransfer && e.account != null) BudgetRoute.Account(e.account) else BudgetRoute.Category(e.category, null)
+
+@Composable
+internal fun EmptyNote(text: String) {
+    Row(Modifier.padding(vertical = Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Rounded.Info, null, tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f), modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(Spacing.sm))
+        Subtle(text, size = 14)
+    }
 }

@@ -30,8 +30,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bido.basecamp.budget.BudgetFetch
 
-/** Gradient that marks the Budget pages, so you always know which project you are in. */
-val BudgetGradient = listOf(Teal, Good)
 val NeutralGrey = Color(0xFF7C8294)
 
 /** How fresh a data source is, shown as a colored dot and a word (never color alone). */

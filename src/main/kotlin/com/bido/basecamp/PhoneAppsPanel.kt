@@ -51,7 +51,7 @@ fun UpdateStatus.label(): String = when (this) {
 fun UpdateStatus.tone() = when (this) {
     UpdateStatus.UP_TO_DATE -> Good
     UpdateStatus.OUT_OF_DATE -> Warn
-    UpdateStatus.SENT -> Indigo
+    UpdateStatus.SENT -> androidx.compose.ui.graphics.Color(0xFF4553C4)
     UpdateStatus.NEVER_REPORTED -> NeutralGrey
 }
 

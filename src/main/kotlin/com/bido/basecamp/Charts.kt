@@ -50,7 +50,9 @@ val ChartPalette = listOf(
     Color(0xFF4553C4), Color(0xFF00897B), Color(0xFFD99A1E), Color(0xFFD64545),
     Color(0xFF8E5BD1), Color(0xFF2E9E6B), Color(0xFFE0782B), Color(0xFF3A8FD6),
 )
-val PlannedColor = Color(0xFFB8BEE0)
+/** The "planned" series: a quiet tint of the theme's accent. */
+val PlannedColor: Color
+    @Composable @androidx.compose.runtime.ReadOnlyComposable get() = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
 
 /** One line or one set of bars. A null value leaves a gap (line) or no bar. */
 data class Series(val name: String, val color: Color, val values: List<Double?>, val dashed: Boolean = false)
@@ -182,6 +184,7 @@ fun GroupedBarChart(
     }
     val measurer = rememberTextMeasurer()
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val markColor = ThemePrimary
     val grid = MaterialTheme.colorScheme.surfaceVariant
     val top = niceMax(max)
     val summary = "Bar chart of " + series.joinToString(" and ") { it.name } + " across " + labels.size + " periods"
@@ -206,7 +209,7 @@ fun GroupedBarChart(
                 val x = cx - barW * series.size / 2 + barW * si
                 drawRect(s.color, Offset(x, topPad + plotH - bh), Size(barW - 1f, bh))
             }
-            if (markIndex == i) drawLine(Indigo, Offset(cx, topPad), Offset(cx, topPad + plotH), strokeWidth = 2f)
+            if (markIndex == i) drawLine(markColor, Offset(cx, topPad), Offset(cx, topPad + plotH), strokeWidth = 2f)
             if (i % labelEvery == 0) {
                 drawText(measurer, label, Offset(cx - 14.dp.toPx(), size.height - bottom + 6.dp.toPx()), TextStyle(color = labelColor, fontSize = 10.sp))
             }
@@ -228,6 +231,7 @@ fun LineChart(
     }
     val measurer = rememberTextMeasurer()
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val markColor = ThemePrimary
     val grid = MaterialTheme.colorScheme.surfaceVariant
     val top = niceMax(max)
     val summary = "Line chart of " + series.joinToString(" and ") { it.name } + " across " + labels.size + " points"
@@ -259,7 +263,7 @@ fun LineChart(
             val effect = if (s.dashed) PathEffect.dashPathEffect(floatArrayOf(14f, 10f)) else null
             drawPath(path, s.color, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, pathEffect = effect))
         }
-        if (markIndex != null) drawLine(Indigo, Offset(x(markIndex), topPad), Offset(x(markIndex), topPad + plotH), strokeWidth = 2f)
+        if (markIndex != null) drawLine(markColor, Offset(x(markIndex), topPad), Offset(x(markIndex), topPad + plotH), strokeWidth = 2f)
         if (hover != null) {
             drawLine(labelColor.copy(alpha = 0.5f), Offset(x(hover), topPad), Offset(x(hover), topPad + plotH), strokeWidth = 1f)
             series.forEach { s -> s.values.getOrNull(hover)?.let { drawCircle(s.color, 5.dp.toPx(), Offset(x(hover), y(it))) } }
@@ -345,8 +349,9 @@ fun HBarList(rows: List<HBarRow>, emptyText: String = "Nothing to show yet.") {
                     Bar((r.value / r.max.coerceAtLeast(1e-9)).toFloat(), r.color)
                     r.marker?.let { m ->
                         val f = (m / r.max.coerceAtLeast(1e-9)).toFloat().coerceIn(0f, 1f)
+                        val tick = MaterialTheme.colorScheme.onSurface
                         Canvas(Modifier.fillMaxWidth().height(8.dp)) {
-                            drawLine(Color(0xFF1B1F2A), Offset(size.width * f, -2.dp.toPx()), Offset(size.width * f, size.height + 2.dp.toPx()), strokeWidth = 2.dp.toPx())
+                            drawLine(tick, Offset(size.width * f, -2.dp.toPx()), Offset(size.width * f, size.height + 2.dp.toPx()), strokeWidth = 2.dp.toPx())
                         }
                     }
                 }
@@ -379,7 +384,7 @@ fun CalendarHeatmap(counts: Map<LocalDate, Int>, today: LocalDate, weeks: Int = 
                         val color = when {
                             n < 0 -> Color.Transparent
                             n == 0 -> base
-                            else -> Teal.copy(alpha = 0.25f + 0.75f * n / max)
+                            else -> ThemeSecondary.copy(alpha = 0.25f + 0.75f * n / max)
                         }
                         Box(
                             Modifier.size(18.dp).background(color, RoundedCornerShape(4.dp))

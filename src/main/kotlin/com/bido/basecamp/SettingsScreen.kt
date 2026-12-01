@@ -41,12 +41,7 @@ fun SettingsScreen(app: AppState) {
     var copied by remember { mutableStateOf<String?>(null) }
 
     ScreenColumn {
-        GradientHeader {
-            Column {
-                Text("Settings", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                Text("Phone connection, phone app updates, budget sync, Claude memory and appearance.", color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp)
-            }
-        }
+        BrandHeader("Settings", "Phone connection, phone app updates, budget sync, Claude memory and appearance.")
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -179,18 +174,7 @@ fun SettingsScreen(app: AppState) {
                 )
             }
 
-            Panel(Modifier.fillMaxWidth()) {
-                SectionTitle("Appearance")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ThemeChoice.values().forEach { t ->
-                        FilterChip(
-                            selected = app.settings.theme == t,
-                            onClick = { app.setTheme(t) },
-                            label = { Text(t.name.lowercase().replaceFirstChar { it.uppercase() }) },
-                        )
-                    }
-                }
-            }
+            AppearancePanel(app)
 
             Panel(Modifier.fillMaxWidth()) {
                 SectionTitle("Where your data lives")

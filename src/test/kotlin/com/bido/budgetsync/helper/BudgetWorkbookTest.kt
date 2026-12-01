@@ -192,7 +192,8 @@ class BudgetWorkbookTest {
     @Test
     fun editingAnEntryRewritesItAndMovesTheTrackerNumbers() {
         fixture()
-        val yesterday = today.minusDays(1)
+        // another day in this same month (the day after on the 1st), so the entry stays in this month's tracker
+        val yesterday = if (today.dayOfMonth > 1) today.minusDays(1) else today.plusDays(1)
         book.updateEntry(EntryChange(ref(), yesterday, "breakfast", "Foul and eggs", 80.0))
         val s = book.readState()
         val row = s.log.single()

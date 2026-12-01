@@ -1,6 +1,5 @@
 package com.bido.basecamp.budget
 
-import com.bido.basecamp.fromSnapshotV2
 import com.fasterxml.jackson.databind.ObjectMapper
 import java.nio.file.Files
 import java.nio.file.Path
@@ -8,7 +7,7 @@ import java.nio.file.Path
 /** What reading the phone's last version 2 snapshot (snapshot.json + sync-status.json) produced. */
 sealed class BudgetFetch {
     /** A readable version 2 snapshot; [receivedAt] is when the phone last actually synced (epoch millis). */
-    data class Ok(val state: BudgetState, val receivedAt: Long) : BudgetFetch()
+    data class Ok(val budget: PhoneBudget, val receivedAt: Long) : BudgetFetch()
     /** No snapshot yet, or only an old version 1 one: the phone has not sent anything BaseCamp can show as current. */
     object Waiting : BudgetFetch()
     /** The files exist but could not be read or parsed. */
@@ -38,7 +37,7 @@ object PhoneSnapshot {
             val st = mapper.readTree(Files.readString(status).trimStart(BOM))
             val at = st?.path("receivedAt")
             if (at == null || !at.canConvertToLong() || at.asLong() <= 0) return BudgetFetch.Error("sync-status.json has no receivedAt")
-            BudgetFetch.Ok(BudgetState.fromSnapshotV2(root), at.asLong())
+            BudgetFetch.Ok(BudgetMapping.fromSnapshot(root), at.asLong())
         } catch (e: Exception) {
             BudgetFetch.Error(e.message ?: e.javaClass.simpleName)
         }

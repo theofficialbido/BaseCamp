@@ -32,7 +32,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.bido.basecamp.budget.BudgetCalc
 import com.bido.basecamp.budget.money
 import com.bido.basecamp.budget.moneyWhole
 import java.time.LocalDate
@@ -53,23 +52,17 @@ private fun greeting(): String {
 @Composable
 fun HomeScreen(app: AppState, nav: Nav) {
     ScreenColumn {
-        GradientHeader {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(greeting(), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                    Text(
-                        LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.ENGLISH)),
-                        color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp,
-                    )
-                }
+        BrandHeader(
+            greeting(), LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.ENGLISH)),
+            actions = {
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     val phone = app.lastSyncMillis
                     SourceChip("ToDo phone", phoneFreshness(phone), phone?.let { ago(it) })
                     val bphone = app.budgetPhoneMillis
                     SourceChip("Budget phone", app.budgetFresh(), bphone?.let { ago(it, app.budgetNow) })
                 }
-            }
-        }
+            },
+        )
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -97,16 +90,17 @@ fun HomeScreen(app: AppState, nav: Nav) {
 /** A whole-card button: colored top edge, title, content and a footer that says where it leads. */
 @Composable
 private fun ProjectCard(
-    title: String, accent: List<Color>, footer: String, onClick: () -> Unit, modifier: Modifier,
+    title: String, footer: String, onClick: () -> Unit, modifier: Modifier,
     badge: @Composable () -> Unit, content: @Composable ColumnScope.() -> Unit,
 ) {
     Card(
         onClick = onClick, modifier = modifier,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(Corners.card),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Box(Modifier.fillMaxWidth().height(6.dp).background(Brush.horizontalGradient(accent)))
+        Box(Modifier.fillMaxWidth().height(6.dp).background(HeaderGradient))
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -130,7 +124,7 @@ private fun MiniStat(label: String, value: String, modifier: Modifier = Modifier
 private fun TodoCard(app: AppState, nav: Nav, modifier: Modifier) {
     val a = app.analysis
     ProjectCard(
-        "ToDo", listOf(Indigo, Teal), "Open ToDo details", { nav.go(Page.TASKS, 0) }, modifier,
+        "ToDo", "Open ToDo details", { nav.go(Page.TASKS, 0) }, modifier,
         badge = { if (app.snapshot != null && a.status != TrackStatus.NO_PLAN) StatusPill(a.status) },
     ) {
         if (app.snapshot == null) {
@@ -177,7 +171,7 @@ private fun TodoCard(app: AppState, nav: Nav, modifier: Modifier) {
         if (trend.size >= 2) {
             Column {
                 Subtle("Hours done, last ${trend.size} weeks", size = 12)
-                Sparkline(trend, Teal, description = "Hours done per week, recent weeks")
+                Sparkline(trend, ThemeSecondary, description = "Hours done per week, recent weeks")
             }
         }
     }
@@ -185,49 +179,42 @@ private fun TodoCard(app: AppState, nav: Nav, modifier: Modifier) {
 
 @Composable
 private fun BudgetCard(app: AppState, nav: Nav, modifier: Modifier) {
-    val b = app.budgetAnalysis
+    val b = app.budgetView
+    val s = b?.summary
     ProjectCard(
-        "Budget", BudgetGradient, "Open budget details", { nav.go(Page.BUDGET, 0) }, modifier,
-        badge = {
-            b?.let {
-                val s = it.summary.total.status
-                Text(
-                    "Plan: " + s.lowercase().replaceFirstChar { c -> c.uppercase() },
-                    color = statusColor(s), fontWeight = FontWeight.Bold, fontSize = 13.sp,
-                )
-            }
-        },
+        "Budget", "Open budget details", { nav.go(Page.BUDGET, 0) }, modifier,
+        badge = { s?.let { Pill("Plan: " + it.status.lowercase().replaceFirstChar { c -> c.uppercase() }, statusColor(it.status)) } },
     ) {
         if (b == null) {
             Subtle(app.budgetStatusText(), size = 14)
             return@ProjectCard
         }
-        val f = b.forecast
-        val t = b.summary.total
+        val left = b.leftToSpend
         Column {
-            Subtle("Left to spend in " + monthTitle(b.month), size = 12)
+            Subtle("Left to spend in " + monthLabel(b.month) + " · from your accounts", size = 12)
             Text(
-                money(f.leftToSpend), fontSize = 22.sp, fontWeight = FontWeight.Bold,
-                color = if (f.leftToSpend < 0) Bad else MaterialTheme.colorScheme.onSurface,
+                left?.let { money(it) } ?: "-", fontSize = 22.sp, fontWeight = FontWeight.Bold,
+                color = if (left != null && left < 0) negativeColor() else MaterialTheme.colorScheme.onSurface,
             )
         }
-        Bar(if (t.planned > 0) (t.actual / t.planned).toFloat() else 0f, statusColor(t.status))
-        Subtle("Spent " + money(t.actual) + " of " + money(t.planned) + " planned", size = 13)
+        if (s == null) return@ProjectCard
+        CardProgress(if (s.planned > 0) (s.spent / s.planned).toFloat() else 0f, statusColor(s.status))
+        Subtle("Spent " + money(s.spent) + " of " + money(s.planned) + " planned", size = 13)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            MiniStat("Safe per day", moneyWhole(f.safePerDay, down = true), Modifier.weight(1f))
-            MiniStat("Income", money(b.summary.incomeReceived), Modifier.weight(1f))
-            MiniStat("Days left", f.daysLeft.toString(), Modifier.weight(1f))
+            MiniStat("Safe per day", moneyWhole(s.safePerDay, down = true), Modifier.weight(1f))
+            MiniStat("Income", money(s.received), Modifier.weight(1f))
+            MiniStat("Days left", s.daysLeft.toString(), Modifier.weight(1f))
         }
-        val risk = f.atRisk.firstOrNull()
+        val risk = s.atRisk.firstOrNull()
         when {
-            risk != null -> Text(risk.name + " is on pace to go over plan", color = Warn, fontWeight = FontWeight.Medium, fontSize = 13.sp)
-            f.projectedTotal != null -> Subtle("On pace to finish within plan.", size = 13)
+            risk != null -> Text(risk.name + " is on pace to go over plan", color = watchColor(), fontWeight = FontWeight.Medium, fontSize = 13.sp)
+            s.projectedSpend != null -> Subtle("On pace to finish within plan.", size = 13)
         }
-        val daily = BudgetCalc.dailySpend(b.entries, b.month, b.today).map { it.spent }
+        val daily = b.dailySpendThisMonth()
         if (daily.size >= 2 && daily.any { it > 0 }) {
             Column {
                 Subtle("Spending per day this month", size = 12)
-                Sparkline(daily, Indigo, description = "Spending per day this month")
+                Sparkline(daily, ThemePrimary, description = "Spending per day this month")
             }
         }
     }

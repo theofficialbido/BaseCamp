@@ -35,6 +35,7 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import kotlinx.coroutines.delay
+import com.bido.basecamp.theme.ThemeMode
 
 enum class Page(val label: String, val icon: ImageVector) {
     HOME("Home", Icons.Filled.Home),
@@ -44,21 +45,37 @@ enum class Page(val label: String, val icon: ImageVector) {
 }
 
 val TodoTabs = listOf("Overview", "Review", "Portfolio")
-val BudgetTabs = listOf("Overview", "Spending", "Transactions")
+// The phone's Home, History and the full list of entries; category and account pages open on top (Nav.budgetRoute).
+val BudgetTabs = listOf("Overview", "History", "Entries")
 
 /** Where the user is. The tab of each project page is remembered while you visit another page. */
 class Nav {
     var page by mutableStateOf(Page.HOME)
     var todoTab by mutableStateOf(0)
     var budgetTab by mutableStateOf(0)
+    /** A category or account page open over the Budget tabs, or null. */
+    var budgetRoute by mutableStateOf<BudgetRoute?>(null)
 
     fun go(p: Page, tab: Int? = null) {
         page = p
+        if (p != Page.BUDGET || tab != null) budgetRoute = null
         if (tab != null) when (p) {
             Page.TASKS -> todoTab = tab.coerceIn(TodoTabs.indices)
             Page.BUDGET -> budgetTab = tab.coerceIn(BudgetTabs.indices)
             else -> Unit
         }
+    }
+
+    fun openBudget(route: BudgetRoute) {
+        page = Page.BUDGET
+        budgetRoute = route
+    }
+
+    /** Closes the open category or account page; true if one was open. */
+    fun backBudget(): Boolean {
+        if (budgetRoute == null) return false
+        budgetRoute = null
+        return true
     }
 }
 
@@ -77,6 +94,7 @@ fun main() = application {
             if (ev.type != KeyEventType.KeyDown) return@Window false
             when {
                 ev.key == Key.F5 -> { app.refreshBudget(); true }
+                ev.key == Key.Escape && nav.page == Page.BUDGET -> nav.backBudget()
                 ev.isCtrlPressed && ev.key == Key.One -> { nav.go(Page.HOME); true }
                 ev.isCtrlPressed && ev.key == Key.Two -> { nav.go(Page.TASKS); true }
                 ev.isCtrlPressed && ev.key == Key.Three -> { nav.go(Page.BUDGET); true }
@@ -85,15 +103,16 @@ fun main() = application {
             }
         },
     ) {
-        val dark = when (app.settings.theme) {
-            ThemeChoice.SYSTEM -> isSystemInDarkTheme()
-            ThemeChoice.LIGHT -> false
-            ThemeChoice.DARK -> true
+        val choice = app.themeChoice
+        val dark = when (choice.mode) {
+            ThemeMode.SYSTEM -> isSystemInDarkTheme()
+            ThemeMode.LIGHT -> false
+            ThemeMode.DARK -> true
         }
-        AppTheme(dark) {
+        AppTheme(choice, dark) {
             val bar = MaterialTheme.colorScheme.surface
             val barText = MaterialTheme.colorScheme.onSurface
-            LaunchedEffect(dark) { TitleBar.apply(window, dark, bar, barText) }
+            LaunchedEffect(dark, bar) { TitleBar.apply(window, dark, bar, barText) }
             Root(app, nav)
         }
     }

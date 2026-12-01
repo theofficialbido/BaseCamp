@@ -29,21 +29,18 @@ fun attentionItems(app: AppState, limit: Int = 5): List<Attention> {
         out += Attention("Milestone " + it.id + " was due " + fmtShort(it.dueDay), Bad, Page.TASKS, 0)
     }
 
-    val b = app.budgetAnalysis
+    val b = app.budgetView?.summary
     if (b != null) {
-        b.summary.categories.filter { it.status == "OVER" || it.status == "WATCH" }.forEach {
+        b.categories.filter { it.status == "OVER" || it.status == "WATCH" }.forEach {
             val pct = (it.percent * 100).toInt()
             out += Attention(
                 it.name + (if (it.status == "OVER") " is over plan" else " is close to its plan") +
                     " (" + pct + "% of " + money(it.planned) + ")",
-                statusColor(it.status), Page.BUDGET, 0,
+                budgetTone(it.status), Page.BUDGET, 0,
             )
         }
-        b.forecast.atRisk.forEach {
+        b.atRisk.forEach {
             out += Attention(it.name + " is on pace to go over plan this month", Warn, Page.BUDGET, 0)
-        }
-        b.pending?.let {
-            out += Attention(monthTitle(it.month) + " needs a month-end decision on the phone", Warn, Page.BUDGET, 1)
         }
     }
     if (app.desktopUpdate.info.status == UpdateStatus.OUT_OF_DATE) {
@@ -62,4 +59,11 @@ fun attentionItems(app: AppState, limit: Int = 5): List<Attention> {
 
     fun rank(c: Color) = if (c == Bad) 0 else if (c == Warn) 1 else 2
     return out.sortedBy { rank(it.tone) }.take(limit)
+}
+
+/** A budget status as one of the three attention tones (ranking needs plain colours, not the themed ones). */
+fun budgetTone(status: String): Color = when (status) {
+    "OVER", "UNPLANNED" -> Bad
+    "WATCH" -> Warn
+    else -> Good
 }

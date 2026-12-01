@@ -1,5 +1,6 @@
 package com.bido.basecamp
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -48,16 +49,16 @@ fun PortfolioScreen(app: AppState) {
         GradientHeader {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Portfolio", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                    Text("Portfolio", color = OnBanner, style = MaterialTheme.typography.headlineSmall)
                     Text(
                         "$published of ${items.size} published. Proof of work while you have no degree yet.",
-                        color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp,
+                        color = OnBannerMuted, style = MaterialTheme.typography.bodyMedium,
                     )
                 }
                 Button(
                     onClick = { adding = true },
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                        containerColor = Color.White, contentColor = Indigo,
+                        containerColor = Color.White, contentColor = ThemePrimary,
                     ),
                 ) {
                     Icon(Icons.Filled.Add, contentDescription = null)

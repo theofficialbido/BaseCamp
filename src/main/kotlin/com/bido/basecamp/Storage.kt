@@ -7,6 +7,10 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.SecureRandom
+import com.bido.basecamp.theme.ThemeChoice
+import com.bido.basecamp.theme.ThemeMode
+import com.bido.basecamp.theme.ThemeSource
+import com.bido.basecamp.theme.Themes
 
 /** Writes [text] to [file] via a temp file so a crash never leaves a half-written file behind. */
 fun writeAtomic(file: File, text: String) {
@@ -64,13 +68,12 @@ class DataDir(val root: File) {
     }
 }
 
-enum class ThemeChoice { SYSTEM, LIGHT, DARK }
-
 data class AppSettings(
     val token: String,
     val port: Int,
     val memoryDir: String,
-    val theme: ThemeChoice,
+    /** Light, dark or the Windows setting (stored as "theme", the same names as before). */
+    val theme: ThemeMode,
     /** The Budget.xlsx the budget half of the helper reads and writes. */
     val workbookPath: String = BudgetService.defaultWorkbook(),
     /** The Android projects "Update phone" builds from. */
@@ -78,6 +81,11 @@ data class AppSettings(
     val budgetProject: String = defaultProject(PhoneApp.BUDGET),
     /** This app's own project, which "Update BaseCamp" builds from. */
     val desktopProject: String = defaultDesktopProject(),
+    /** BaseCamp's own colour theme (a preset id from Themes, or "custom" with [themeAccent]). */
+    val themePreset: String = Themes.DEFAULT,
+    val themeAccent: Int = Themes.DEFAULT_CUSTOM_ACCENT,
+    /** Use the Budget phone's theme from its snapshot when it sends one; BaseCamp's own choice otherwise. On by default. */
+    val followPhoneTheme: Boolean = true,
 ) {
     companion object {
         const val DEFAULT_PORT = 8765
@@ -117,22 +125,29 @@ data class AppSettings(
                 port = (o?.optInt("port", DEFAULT_PORT)?.takeIf { it == 0 || it in 1024..65535 } ?: DEFAULT_PORT)
                     .let { if (it == LEGACY_PORT) DEFAULT_PORT else it },
                 memoryDir = o?.optString("memoryDir").orEmpty().ifBlank { defaultMemoryDir() },
-                theme = runCatching { ThemeChoice.valueOf(o?.optString("theme").orEmpty()) }.getOrDefault(ThemeChoice.SYSTEM),
+                theme = runCatching { ThemeMode.valueOf(o?.optString("theme").orEmpty()) }.getOrDefault(ThemeMode.SYSTEM),
                 workbookPath = o?.optString("workbookPath").orEmpty().ifBlank { BudgetService.defaultWorkbook() },
                 todoProject = o?.optString("todoProject").orEmpty().ifBlank { defaultProject(PhoneApp.TODO) },
                 budgetProject = o?.optString("budgetProject").orEmpty().ifBlank { defaultProject(PhoneApp.BUDGET) },
                 desktopProject = o?.optString("desktopProject").orEmpty().takeIf { File(it, "gradlew.bat").isFile } ?: defaultDesktopProject(),
+                themePreset = o?.optString("themePreset").orEmpty().takeIf { it == Themes.CUSTOM || Themes.preset(it) != null } ?: Themes.DEFAULT,
+                themeAccent = ThemeSource.parseHex(o?.optString("themeAccent")) ?: Themes.DEFAULT_CUSTOM_ACCENT,
+                followPhoneTheme = o?.optBoolean("followPhoneTheme", true) ?: true,
             )
             if (o == null || o.optString("token") != settings.token) settings.save(dir)
             return settings
         }
     }
 
+    /** BaseCamp's own theme choice, before "Follow my phone's theme" is applied. */
+    val ownTheme: ThemeChoice get() = ThemeChoice(mode = theme, preset = themePreset, accent = themeAccent)
+
     fun project(app: PhoneApp): String = if (app == PhoneApp.TODO) todoProject else budgetProject
 
     fun save(dir: DataDir) {
         val o = JSONObject().put("token", token).put("port", port).put("memoryDir", memoryDir).put("theme", theme.name)
             .put("workbookPath", workbookPath).put("todoProject", todoProject).put("budgetProject", budgetProject).put("desktopProject", desktopProject)
+            .put("themePreset", themePreset).put("themeAccent", Themes.hex(themeAccent)).put("followPhoneTheme", followPhoneTheme)
         writeAtomic(dir.settingsFile, o.toString(2))
     }
 }

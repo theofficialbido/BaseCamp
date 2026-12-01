@@ -44,12 +44,12 @@ fun ChartsSection(app: AppState) {
     SectionTitle("Charts")
     Panel(Modifier.fillMaxWidth()) {
         SectionTitle("Hours per week")
-        ChartLegend(listOf("Planned" to PlannedColor, "Done" to Teal))
+        ChartLegend(listOf("Planned" to PlannedColor, "Done" to ThemeSecondary))
         WeeklyBars(a.weeks, a.today)
     }
     Panel(Modifier.fillMaxWidth()) {
         SectionTitle("Running total")
-        ChartLegend(listOf("Planned" to PlannedColor, "Done" to Teal))
+        ChartLegend(listOf("Planned" to PlannedColor, "Done" to ThemeSecondary))
         CumulativeLines(a.weeks, a.today)
         Subtle(
             "The gap between the lines is how far behind you are at the end of each week. " +
@@ -91,7 +91,9 @@ private fun WeeklyBars(weeks: List<WeekStat>, today: Long) {
     val measurer = rememberTextMeasurer()
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
     val grid = MaterialTheme.colorScheme.surfaceVariant
-    val planned = Color(0xFFB8BEE0)
+    val planned = PlannedColor
+    val doneColor = ThemeSecondary
+    val markColor = ThemePrimary
     val currentWeek = Analyzer.weekStart(today)
     Canvas(Modifier.fillMaxWidth().height(240.dp)) {
         val left = 36.dp.toPx()
@@ -114,9 +116,9 @@ private fun WeeklyBars(weeks: List<WeekStat>, today: Long) {
             val ph = plotH * (w.plannedMinutes / 60f / niceMax)
             val dh = plotH * (w.doneMinutes / 60f / niceMax)
             drawRect(planned, Offset(cx - barW - 1f, top + plotH - ph), Size(barW, ph))
-            drawRect(Teal, Offset(cx + 1f, top + plotH - dh), Size(barW, dh))
+            drawRect(doneColor, Offset(cx + 1f, top + plotH - dh), Size(barW, dh))
             if (w.weekStart == currentWeek) {
-                drawLine(Indigo, Offset(cx, top), Offset(cx, top + plotH), strokeWidth = 2f)
+                drawLine(markColor, Offset(cx, top), Offset(cx, top + plotH), strokeWidth = 2f)
             }
             if (i % 4 == 0 || weeks.size <= 12) {
                 drawText(
@@ -130,6 +132,9 @@ private fun WeeklyBars(weeks: List<WeekStat>, today: Long) {
 
 @Composable
 private fun CumulativeLines(weeks: List<WeekStat>, today: Long) {
+    val planned = PlannedColor
+    val doneColor = ThemeSecondary
+    val markColor = ThemePrimary
     val measurer = rememberTextMeasurer()
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
     val grid = MaterialTheme.colorScheme.surfaceVariant
@@ -153,7 +158,7 @@ private fun CumulativeLines(weeks: List<WeekStat>, today: Long) {
 
         val plannedPath = Path()
         weeks.forEachIndexed { i, w -> if (i == 0) plannedPath.moveTo(x(i), y(w.cumulativePlanned)) else plannedPath.lineTo(x(i), y(w.cumulativePlanned)) }
-        drawPath(plannedPath, Color(0xFFB8BEE0), style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
+        drawPath(plannedPath, planned, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
 
         // Done line: only up to and including the current week.
         val donePath = Path()
@@ -162,10 +167,10 @@ private fun CumulativeLines(weeks: List<WeekStat>, today: Long) {
             if (w.weekStart > currentWeek) return@forEachIndexed
             if (!started) { donePath.moveTo(x(i), y(w.cumulativeDone)); started = true } else donePath.lineTo(x(i), y(w.cumulativeDone))
         }
-        if (started) drawPath(donePath, Teal, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
+        if (started) drawPath(donePath, doneColor, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
 
         val idx = weeks.indexOfFirst { it.weekStart == currentWeek }
-        if (idx >= 0) drawLine(Indigo, Offset(x(idx), top), Offset(x(idx), top + plotH), strokeWidth = 2f)
+        if (idx >= 0) drawLine(markColor, Offset(x(idx), top), Offset(x(idx), top + plotH), strokeWidth = 2f)
         weeks.forEachIndexed { i, w ->
             if (i % 6 == 0) {
                 drawText(

@@ -55,11 +55,11 @@ fun DashboardScreen(app: AppState, onOpenSettings: () -> Unit) {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Progress", color = androidx.compose.ui.graphics.Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                        Text("Progress", color = OnBanner, style = MaterialTheme.typography.headlineSmall)
                         Text(
                             app.snapshot?.plan?.title ?: "Waiting for your phone to sync",
-                            color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f),
-                            fontSize = 14.sp,
+                            color = OnBannerMuted,
+                            style = MaterialTheme.typography.bodyMedium,
                         )
                     }
                     Column(horizontalAlignment = Alignment.End) {

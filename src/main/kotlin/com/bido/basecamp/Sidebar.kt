@@ -3,6 +3,11 @@ package com.bido.basecamp
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.ui.draw.clip
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +27,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.Palette
+import com.bido.basecamp.theme.ThemeMode
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -47,10 +54,21 @@ private fun NavRow(
     onClick: () -> Unit, modifier: Modifier = Modifier, hint: String? = null, indent: Boolean = false,
 ) {
     val shape = RoundedCornerShape(12.dp)
+    val source = remember { MutableInteractionSource() }
+    val hovered by source.collectIsHoveredAsState()
     Row(
         modifier.fillMaxWidth()
-            .background(if (selected) accent.copy(alpha = 0.14f) else Color.Transparent, shape)
-            .clickable(onClick = onClick)
+            .clip(shape)
+            .background(
+                when {
+                    selected -> accent.copy(alpha = 0.14f)
+                    hovered -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f)
+                    else -> Color.Transparent
+                },
+                shape,
+            )
+            .hoverable(source)
+            .hoverClick(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = if (indent) 8.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = if (compact) Arrangement.Center else Arrangement.Start,
@@ -132,11 +150,16 @@ private fun SourceStatus(app: AppState, compact: Boolean) {
 }
 
 @Composable
-private fun ThemeSwitch(app: AppState, compact: Boolean) {
+private fun ThemeSwitch(app: AppState, nav: Nav, compact: Boolean) {
+    // While the colours and mode follow the phone, this opens Settings instead of fighting it.
+    if (app.themeFromPhone) {
+        NavRow("Theme: from phone", Icons.Filled.Palette, false, MaterialTheme.colorScheme.primary, compact, { nav.go(Page.SETTINGS) }, hint = "Change")
+        return
+    }
     val (icon, label, next) = when (app.settings.theme) {
-        ThemeChoice.SYSTEM -> Triple(Icons.Filled.BrightnessAuto, "Theme: system", ThemeChoice.LIGHT)
-        ThemeChoice.LIGHT -> Triple(Icons.Filled.LightMode, "Theme: light", ThemeChoice.DARK)
-        ThemeChoice.DARK -> Triple(Icons.Filled.DarkMode, "Theme: dark", ThemeChoice.SYSTEM)
+        ThemeMode.SYSTEM -> Triple(Icons.Filled.BrightnessAuto, "Theme: system", ThemeMode.LIGHT)
+        ThemeMode.LIGHT -> Triple(Icons.Filled.LightMode, "Theme: light", ThemeMode.DARK)
+        ThemeMode.DARK -> Triple(Icons.Filled.DarkMode, "Theme: dark", ThemeMode.SYSTEM)
     }
     NavRow(label, icon, false, MaterialTheme.colorScheme.primary, compact, { app.setTheme(next) }, hint = "Click to change")
 }
@@ -156,10 +179,10 @@ fun Sidebar(app: AppState, nav: Nav, compact: Boolean) {
             NavRow("Home", Page.HOME.icon, nav.page == Page.HOME, accent, compact, { nav.go(Page.HOME) }, hint = ShortcutFor[Page.HOME])
             if (!compact) SectionLabel("Projects")
             ProjectGroup(Page.TASKS, TodoTabs, nav.todoTab, accent, nav, compact)
-            ProjectGroup(Page.BUDGET, BudgetTabs, nav.budgetTab, Teal, nav, compact)
+            ProjectGroup(Page.BUDGET, BudgetTabs, nav.budgetTab, accent, nav, compact)
         }
         SourceStatus(app, compact)
         NavRow("Settings", Page.SETTINGS.icon, nav.page == Page.SETTINGS, accent, compact, { nav.go(Page.SETTINGS) }, hint = ShortcutFor[Page.SETTINGS])
-        ThemeSwitch(app, compact)
+        ThemeSwitch(app, nav, compact)
     }
 }

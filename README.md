@@ -11,13 +11,23 @@ Phone (ToDo)  --Wi-Fi, one way-->  BaseCamp (Windows)  -->  Claude memory folder
 ## What it does
 
 - **Home:** a welcome screen with a card per project (ToDo and Budget), today at a glance, and a merged "Needs attention" list. Each card opens that project's page.
-- **Budget (BudgetSync):** Overview (left to spend, planned against actual, spending line with projection), Spending (6-month comparison, category share, weekday average, month-end decisions) and Transactions (searchable, read-only). The numbers are read straight from Budget.xlsx by this app, which is also the helper the Budget phone app syncs to (one port, one code for both phone apps). If the workbook is open in Excel or missing, the last data is shown with a banner.
-- **Shortcuts:** Ctrl+1 to Ctrl+4 switch pages, F5 refreshes the budget data.
+- **Budget (BudgetSync):** laid out like the Budget phone app and fed by its version 2 snapshot (read-only; the phone is the source of truth). See "Looks like the phone" below.
+- **Shortcuts:** Ctrl+1 to Ctrl+4 switch pages, F5 refreshes the budget data, Esc closes a budget category or account page.
 - **Progress dashboard:** on track / slightly behind / behind, hours done against planned, days to the exam, this week, every phase and milestone, overdue and next-up work. When you are behind it says how many weeks to shift on the phone and what the exam date becomes.
 - **Weekly review:** a Thursday form (hours actually done, energy, what went well, blockers, what you learned, links, next focus), saved per week.
 - **Portfolio tracker:** write-ups, projects, labs and certificates with status and links, seeded from the plan's "proof of work".
 - **Charts (ToDo > Overview):** planned against done hours per week, the running total, overdue work over time, tasks completed per day, hours by kind.
 - **Claude memory folder:** after every sync, review and portfolio change the app rewrites a folder of Markdown, JSON and CSV (`CLAUDE.md`, `progress.md`, `plan.md`, `reviews.md`, `portfolio.md`, `history.csv`) that Claude can read in later projects. Nothing is uploaded; you decide when Claude sees it. Settings has a button that copies a ready-made starter prompt.
+
+## Looks like the phone
+
+BaseCamp mirrors the Budget phone app (1.20+) in its themes, layout and data.
+
+- **Themes, for the whole app** (sidebar, headers, cards, Home, ToDo and Budget pages): the phone's theme engine is ported as is (`theme/Themes.kt`, tested by `ThemesTest`): presets Emerald, Ocean, Plum, Sunset, Graphite, Forest, Rose and Midnight, a custom accent, light / dark / system, the banner gradient, and contrast enforcement (text at least 4.5:1, white on every banner). **Settings, Appearance** has the mode, the presets and the custom accents, plus **Follow my phone's theme** (on by default): it uses the `theme` the phone sends with every sync (a known preset as is; custom or wallpaper colours rebuilt from the accent and banner colours it sends), and falls back to BaseCamp's own choice when the phone sends none. The choices are saved in `settings.json` (`theme`, `themePreset`, `themeAccent`, `followPhoneTheme`). Status colours (on track, watch, over, income, transfer) never change with the theme.
+- **Budget, Overview** is the phone's Home on a wide window: the banner (month, "Left to spend" = the total of the accounts as the phone sends it, a spent / planned bar, "in · out · days left"), the four account tiles with the look chosen on the phone (Material icon, emoji, or the app icon / photo it sends), the pace card ("About 292 EGP a day"), then categories (in the phone's order and colours, with status pill and progress) beside the recent entries grouped by day.
+- **Budget, History** is the phone's History and trends (six months of bars, against the previous month, where it went); **Entries** lists everything with search and month, kind and account filters. Clicking a category, account or entry opens its page (the phone's category and account screens); Esc goes back.
+- **Data:** `budget/PhoneBudget.kt` mirrors the phone's structures (entries with kind EXPENSE / INCOME / TRANSFER, account, toAccount, place and source; accounts with balance and look; categories with plan, order, colour and emoji; the summary). The phone's figures (balances, left to spend, safe per day, statuses, forecast) are quoted, never recomputed. Earlier months for History are added up from the entries with the phone's rules (transfers left out, unknown categories under Other). Merchant names are tidied for display with the phone's `MerchantName`. Every 1.20 field is optional: older snapshots show the phone's default looks and colours.
+- The ToDo pages show what they did before, in the shared theme, headers and cards.
 
 ## Pair the phone
 
@@ -90,5 +100,8 @@ The phone's copies live in `../ToDo/app/src/main/java/com/bido/todo/`. **They ar
 | Path | What |
 |---|---|
 | `src/main/kotlin/com/bido/basecamp/` | the app: `Main.kt`, screens, `AppState`, `SyncServer`, `Analysis`, `MemoryWriter`, `Storage` |
+| `.../basecamp/theme/` | the phone's theme engine (`Themes.kt`, a copy: change it on the phone first) and `ThemeSource` (follow the phone or not) |
+| `.../basecamp/budget/` | the phone's budget data (`PhoneBudget`, `BudgetMapping`, `BudgetView`) and copies of its `MerchantName`, `CategoryEmoji` and `MonthBounds` |
+| `PhoneUi.kt`, `BudgetUi.kt`, `BudgetPage.kt`, `BudgetPages.kt`, `AppearancePanel.kt` | the phone's components (banner, cards, pills, account badges, entry rows) and the Budget and Appearance pages |
 | `src/test/kotlin/` | tests for the analysis, the server's code check, saving, and the snapshot format |
 | `icon.ico` | Windows icon |

@@ -53,10 +53,10 @@ fun ReviewScreen(app: AppState) {
     ScreenColumn {
         GradientHeader {
             Column {
-                Text("Weekly review", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                Text("Weekly review", color = OnBanner, style = MaterialTheme.typography.headlineSmall)
                 Text(
                     "Thursday is for writing up the week: it shows what you really understood.",
-                    color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp,
+                    color = OnBannerMuted, style = MaterialTheme.typography.bodyMedium,
                 )
             }
         }
