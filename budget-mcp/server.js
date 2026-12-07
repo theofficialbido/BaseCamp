@@ -71,12 +71,12 @@ function load() {
   const s = readJson(path.join(dir, 'snapshot.json'));
   const st = readJson(path.join(dir, 'sync-status.json'));
   if (s.error === 'missing') {
-    return { msg: `No budget data yet: ${path.join(dir, 'snapshot.json')} does not exist. The phone has not synced to this laptop. Open the Budget app on the phone while on the same Wi-Fi as the laptop to sync.` };
+    return { msg: `No budget data yet: ${path.join(dir, 'snapshot.json')} does not exist. The phone has not synced to this PC. Open the Budget app on the phone while on the same Wi-Fi as the PC to sync.` };
   }
   if (s.error) return { msg: `The budget snapshot could not be read (${s.error}). It may be mid-write; try again in a moment.` };
   const snap = s.value;
   if (!snap || typeof snap !== 'object' || snap.version !== 2 || !Array.isArray(snap.accounts) || !snap.summary) {
-    return { msg: "The phone hasn't sent a version-2 sync yet (only an old version-1 snapshot is on the laptop, which has no accounts). Update the Budget app on the phone and open it on the same Wi-Fi as the laptop to sync." };
+    return { msg: "The phone hasn't sent a version-2 sync yet (only an old version-1 snapshot is on the PC, which has no accounts). Update the Budget app on the phone and open it on the same Wi-Fi as the PC to sync." };
   }
   const status = st.value || {};
   const t = typeof status.receivedAt === 'number' ? status.receivedAt
@@ -89,7 +89,7 @@ function load() {
     freshness = `Synced from the phone ${ago(age)} (${stamp(new Date(t))})`;
     if (age > STALE_MS) {
       stale = true;
-      freshness += '\n\n> WARNING: this data may be out of date, open the Budget app on the same Wi-Fi as the laptop to sync.';
+      freshness += '\n\n> WARNING: this data may be out of date, open the Budget app on the same Wi-Fi as the PC to sync.';
     }
   }
   snap.entries = Array.isArray(snap.entries) ? snap.entries : [];
@@ -290,11 +290,11 @@ function canAfford(a) {
 const DATE = { type: 'string', description: 'yyyy-MM-dd' };
 const TOOLS = [
   { name: 'budget_overview', fn: overview,
-    description: "The user's personal budget right now: money left to spend this month, safe amount per day, days left, projection vs plan, account balances (QNB is the main hub) with total, spent today, category statuses, and what to watch. Call this BEFORE giving any advice or decision involving money, purchases, affordability, saving or spending.",
+    description: "The user's personal budget right now: money left to spend this month, safe amount per day, days left, projection vs plan, account balances (one is marked the main hub) with total, spent today, category statuses, and what to watch. Call this BEFORE giving any advice or decision involving money, purchases, affordability, saving or spending.",
     inputSchema: { type: 'object', properties: {}, additionalProperties: false } },
   { name: 'list_entries', fn: listEntries,
     description: "List the user's recorded expenses, income and transfers, newest first, with optional filters. Use to look up specific transactions (what/where/which account).",
-    inputSchema: { type: 'object', properties: { from: { ...DATE, description: 'yyyy-MM-dd, default 7 days ago' }, to: { ...DATE, description: 'yyyy-MM-dd, default today' }, kind: { type: 'string', enum: ['EXPENSE', 'INCOME', 'TRANSFER', 'ALL'], description: 'default ALL' }, category: { type: 'string' }, account: { type: 'string', description: 'QNB, HSBC, Telda or Cash; also matches transfer destination' }, search: { type: 'string', description: 'case-insensitive match on description or place' }, limit: { type: 'integer', description: 'default 50, max 500' } }, additionalProperties: false } },
+    inputSchema: { type: 'object', properties: { from: { ...DATE, description: 'yyyy-MM-dd, default 7 days ago' }, to: { ...DATE, description: 'yyyy-MM-dd, default today' }, kind: { type: 'string', enum: ['EXPENSE', 'INCOME', 'TRANSFER', 'ALL'], description: 'default ALL' }, category: { type: 'string' }, account: { type: 'string', description: 'Checking, Savings, Card or Cash; also matches transfer destination' }, search: { type: 'string', description: 'case-insensitive match on description or place' }, limit: { type: 'integer', description: 'default 50, max 500' } }, additionalProperties: false } },
   { name: 'spending_breakdown', fn: breakdown,
     description: 'Where the money went: expenses only (income and transfers excluded) grouped by category, place, account or day, with totals, counts and share %. Defaults to the current budget month.',
     inputSchema: { type: 'object', properties: { from: { ...DATE, description: 'default: budget month start' }, to: { ...DATE, description: 'default: budget month end' }, group_by: { type: 'string', enum: ['category', 'place', 'account', 'day'], description: 'default category' } }, additionalProperties: false } },

@@ -1,107 +1,124 @@
 # BaseCamp
 
-The Windows home base for two phone apps, **ToDo** (`../ToDo`) and **Budget Tracker** (`../BudgetSync`). It receives your study progress and your spending over your home Wi-Fi, tells you whether you are on track, and keeps both phone apps updated.
+**The Windows desktop hub for the BudgetSync and ToDo phone apps: your budget and your study progress on a big screen, synced privately over your own Wi-Fi.**
 
-BaseCamp was called **ToDoDesk** until October 2026. The first install under the new name moves the data from `%LOCALAPPDATA%\ToDoDesk` to `%LOCALAPPDATA%\BaseCamp`, including settings, pairing code, history, reviews and portfolio. It also replaces the old program and shortcuts. Nothing needs to change on the phones.
+![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-blue)
+![Companion apps](https://img.shields.io/badge/works%20with-BudgetSync%20%2B%20ToDo-brightgreen)
+![Runtime](https://img.shields.io/badge/runtime-bundled%20(no%20Java%20needed)-lightgrey)
 
-```
-Phone (ToDo)  --Wi-Fi, one way-->  BaseCamp (Windows)  -->  Claude memory folder
-```
+## Overview
 
-## What it does
+BaseCamp is the desktop companion for the **BudgetSync** and **ToDo** Android apps. Your phone sends a snapshot of its data to BaseCamp over your home network, and BaseCamp turns it into dashboards you can read at a glance: where your money stands this month, whether your study plan is on track, and what needs attention today.
 
-- **Home:** a welcome screen with a card per project (ToDo and Budget), today at a glance, and a merged "Needs attention" list. Each card opens that project's page.
-- **Budget (BudgetSync):** laid out like the Budget phone app and fed by its version 2 snapshot (read-only; the phone is the source of truth). See "Looks like the phone" below.
-- **Shortcuts:** Ctrl+1 to Ctrl+4 switch pages, F5 refreshes the budget data, Esc closes a budget category or account page.
-- **Progress dashboard:** on track / slightly behind / behind, hours done against planned, days to the exam, this week, every phase and milestone, overdue and next-up work. When you are behind it says how many weeks to shift on the phone and what the exam date becomes.
-- **Weekly review:** a Thursday form (hours actually done, energy, what went well, blockers, what you learned, links, next focus), saved per week.
-- **Portfolio tracker:** write-ups, projects, labs and certificates with status and links, seeded from the plan's "proof of work".
-- **Charts (ToDo > Overview):** planned against done hours per week, the running total, overdue work over time, tasks completed per day, hours by kind.
-- **Claude memory folder:** after every sync, review and portfolio change the app rewrites a folder of Markdown, JSON and CSV (`CLAUDE.md`, `progress.md`, `plan.md`, `reviews.md`, `portfolio.md`, `history.csv`) that Claude can read in later projects. Nothing is uploaded; you decide when Claude sees it. Settings has a button that copies a ready-made starter prompt.
+Everything stays on your own devices. There is no account, no cloud service and no subscription: the phone talks directly to your PC, the PC keeps the data in a local folder, and you decide whether any other tool (for example an AI assistant) ever sees it.
 
-## Looks like the phone
+## Key features
 
-BaseCamp mirrors the Budget phone app (1.20+) in its themes, layout and data.
+**Budget dashboard (from BudgetSync)**
+- A desktop view laid out like the phone app: month banner, left to spend, safe amount per day, account tiles, category progress and recent entries grouped by day.
+- History and trends over six months, a searchable list of all entries with month, kind and account filters, and a page for every category and account.
+- The phone's own numbers, quoted as sent, so the desktop and the phone always agree.
+- Follows the phone's colour theme, or use one of the built-in themes, a custom accent and light, dark or system mode.
 
-- **Themes, for the whole app** (sidebar, headers, cards, Home, ToDo and Budget pages): the phone's theme engine is ported as is (`theme/Themes.kt`, tested by `ThemesTest`): presets Emerald, Ocean, Plum, Sunset, Graphite, Forest, Rose and Midnight, a custom accent, light / dark / system, the banner gradient, and contrast enforcement (text at least 4.5:1, white on every banner). **Settings, Appearance** has the mode, the presets and the custom accents, plus **Follow my phone's theme** (on by default): it uses the `theme` the phone sends with every sync (a known preset as is; custom or wallpaper colours rebuilt from the accent and banner colours it sends), and falls back to BaseCamp's own choice when the phone sends none. The choices are saved in `settings.json` (`theme`, `themePreset`, `themeAccent`, `followPhoneTheme`). Status colours (on track, watch, over, income, transfer) never change with the theme.
-- **Budget, Overview** is the phone's Home on a wide window: the banner (month, "Left to spend" = the total of the accounts as the phone sends it, a spent / planned bar, "in · out · days left"), the four account tiles with the look chosen on the phone (Material icon, emoji, or the app icon / photo it sends), the pace card ("About 292 EGP a day"), then categories (in the phone's order and colours, with status pill and progress) beside the recent entries grouped by day.
-- **Budget, History** is the phone's History and trends (six months of bars, against the previous month, where it went); **Entries** lists everything with search and month, kind and account filters. Clicking a category, account or entry opens its page (the phone's category and account screens); Esc goes back.
-- **Data:** `budget/PhoneBudget.kt` mirrors the phone's structures (entries with kind EXPENSE / INCOME / TRANSFER, account, toAccount, place and source; accounts with balance and look; categories with plan, order, colour and emoji; the summary). The phone's figures (balances, left to spend, safe per day, statuses, forecast) are quoted, never recomputed. Earlier months for History are added up from the entries with the phone's rules (transfers left out, unknown categories under Other). Merchant names are tidied for display with the phone's `MerchantName`. Every 1.20 field is optional: older snapshots show the phone's default looks and colours.
-- The ToDo pages show what they did before, in the shared theme, headers and cards.
+**Study and task dashboard (from ToDo)**
+- On track, slightly behind or behind, with hours done against planned, days to the exam date, the current week, every phase and milestone, and overdue and next-up work.
+- When you are behind, BaseCamp tells you how many weeks to shift the schedule and what the exam date becomes.
+- Charts: planned against done hours per week, running total, overdue work over time, tasks completed per day and hours by kind.
+- A weekly review form (hours done, energy, what went well, blockers, what you learned, next focus) and a portfolio tracker for write-ups, projects, labs and certificates.
 
-## Pair the phone
+**One-click phone updates (optional, for source builds)**
+- If you build the phone apps from source, BaseCamp can build them, offer the new APK to the phone and let the phone install it on its next sync.
 
-1. Start BaseCamp and open **Settings**: it shows this PC's address, a port (default 8765) and an 8-character pairing code. **One address, port and code serve both phone apps**: ToDo (Plan screen, Laptop sync) and Budget Tracker (Settings). The ToDo app posts to `/api/todo/sync`, the Budget app to `/api/budget/...`; the old standalone BudgetSync helper is retired.
-2. On the phone: Plan screen, **Laptop sync**, enter them and switch it on.
-3. The phone pushes a few seconds after anything changes, every 30 minutes in the background, and on **Save and sync now**.
+**Works with AI assistants (optional)**
+- A **budget MCP server** (`budget-mcp/`) lets Claude Code or Claude Desktop read your budget, read-only, from files on your PC. See [budget-mcp/README.md](budget-mcp/README.md).
+- A **progress notes folder** of plain Markdown, JSON and CSV files is rewritten after each sync so any tool can read your study progress. You choose the folder and can ignore it.
+- An optional **daily review script** (`budget-mcp/daily-review.ps1`) asks Claude Code for a short evening budget review and shows a Windows notification.
 
-The server answers private-network addresses only, needs the pairing code on every request, and only accepts snapshots. It is plain HTTP on your own network. Windows may ask once to allow the app on private networks.
+**Everyday comfort**
+- Ctrl+1 to Ctrl+4 switch pages, F5 refreshes the budget, Esc closes a category or account page.
+- Home screen with a card per project, today at a glance and a merged "Needs attention" list.
 
-## Budget sync, version 2
+## Download and install
 
-The Budget phone app (1.13+) no longer writes to a workbook. It pushes its whole state as a version 2 snapshot to `POST /api/budget/sync` (contract: `BudgetSync/docs/sync-contract-v2.md`) so Claude can read the budget on this laptop.
+1. Open the [latest release](../../releases/latest) and download **BaseCamp-windows-x64.zip**.
+2. Extract the zip to a folder of your choice, for example `C:\Users\<you>\Apps`. It contains a `BaseCamp` folder with everything needed, including its own Java runtime.
+3. Double-click `BaseCamp\BaseCamp.exe`. Pin it to the taskbar or create a shortcut if you like.
+4. Windows asks once whether BaseCamp may talk on private networks. Allow it, or the phone cannot reach your PC.
 
-- The request is signed like every other one (`X-BC-Time`, `X-BC-Nonce`, `X-BC-Sig` = HMAC-SHA256 over method, path, time, nonce and the SHA-256 of the body), so a changed body is refused with 401. Bodies are limited to 16 MB.
-- BaseCamp reads `"version"` first. Version 2 never touches the workbook and works with no workbook or Excel. Version 1 still takes the old workbook path. Malformed JSON gives 400; a version above 2 gives 400 `Unsupported sync version`.
-- Reply: `{"ok":true,"version":2,"receivedAt":<ms>}`. The Budget phone's last contact shows in Settings as before.
-- Files written to `%LOCALAPPDATA%\BudgetSync\`:
-  - `snapshot.json`: the last snapshot exactly as received (atomic write).
-  - `sync-status.json`: `{"receivedAt","generatedAt","appVersion","version":2}`.
-  - `briefs\budget.md`: a compact page for Claude (left to spend, safe per day, accounts, today's spending, category table, "Watch your spending", last 7 days).
-  - `briefs\budget.json`: the same facts as structured data.
+To uninstall, close BaseCamp and delete the folder. Your data lives separately in `%LOCALAPPDATA%\BaseCamp` and `%LOCALAPPDATA%\BudgetSync`; delete those too if you want to remove everything.
 
-## Updating the phone apps
+Requirements: Windows 10 or 11, 64-bit. The phone and the PC must be on the same Wi-Fi network.
 
-**Settings, Phone apps** has a card per phone app (ToDo and Budget Tracker). Each card shows the build on the phone, the build ready on this PC, when the app's source last changed, and one of these states: up to date, update available, or sent.
+## Getting started
 
-**Update phone** does it all in one click:
+1. Start BaseCamp and open **Settings**. It shows this PC's address, a port (default 8765) and a pairing code. One address, port and code serve both phone apps.
+2. In **ToDo**, open the Plan screen, **Laptop sync**, enter the address, port and code, and switch it on.
+3. In **BudgetSync**, open Settings, Sync and updates, switch on "Send my budget to BaseCamp" and enter the same details.
+4. Open each phone app once. The phones push their data a few seconds after every change, in the background about every 30 minutes to an hour, and on "Save and sync now". The dashboards fill in by themselves.
+5. Optional: in Settings, choose the progress notes folder, pick a theme, or set up the AI assistant integration below.
 
-1. If the sources changed (or the phone already has the published build), it runs `gradlew publishUpdate` in the app's project folder (default `%USERPROFILE%\Projects\ToDo` and `...\BudgetSync`, changeable on the card). That builds the signed APK and writes `app.apk` and `version.json` to `%LOCALAPPDATA%\BaseCamp\update\todo` or `%LOCALAPPDATA%\BudgetSync\update`. The build log streams into the card.
-2. It offers that build to the phone. The laptop cannot call the phone, so the offer rides on the answer to the phone's next sync (`update` in the reply). Open the app on the phone to sync at once.
-3. The phone downloads the APK from `/api/<app>/app/apk`, checks that it is a newer build of itself, and installs it with Android's package installer, keeping all its data. On Android 12+ this needs no tap once the app has updated itself one time. Before that, Android shows its install dialog (or an "Update ready" notification when the app is not on screen). Right after the update the app syncs, and the card turns "Up to date".
+## Privacy and permissions
 
-Both apps set `versionCode` to the minutes since 2026-01-01 at build time, so every build is newer than the last, and the code tells when a build was made.
+- All data stays on your PC and your phone. BaseCamp makes no connections to the internet and has no analytics.
+- Phones talk to BaseCamp over plain HTTP on your private network. Every request is signed with your pairing code (HMAC-SHA256 over the request with a timestamp), so the code itself never crosses the network and a changed request is refused. The server answers private-network addresses only and only accepts snapshots.
+- BaseCamp announces itself on the local network (mDNS) so the phone can find it.
 
-**First time only:** phone apps older than this feature do not report their version and ignore offers. Install the next build by hand once (`ToDo.apk` / `BudgetTracker.apk` in each project folder, or Budget's "Check for update"), and allow "Install unknown apps" for the app when Android asks. Builds need JDK 17 (`JAVA_HOME`) and the Android SDK on this PC.
+| What | Why |
+|---|---|
+| Listening on a local network port (default 8765) | Receives snapshots from the phone apps and serves app updates to the phone |
+| Private-network access in Windows Firewall | Lets the phone reach the PC; public networks stay blocked |
+| `%LOCALAPPDATA%\BaseCamp` | Settings, pairing code, history, reviews, portfolio, update files |
+| `%LOCALAPPDATA%\BudgetSync` | The last budget snapshot and its status, plus short briefs for the MCP server |
+| Progress notes folder (default `Documents\BaseCamp Notes`) | Optional Markdown, JSON and CSV copy of your study progress; change or delete it any time |
 
-## Install and update BaseCamp
+BaseCamp has no installer, writes nothing to the registry and needs no administrator rights.
 
-**Install (once):** double-click `install.cmd` in the project folder. It builds the app and installs it for your user, no admin rights needed, in `%LOCALAPPDATA%\Programs\BaseCamp`. It adds a Start menu shortcut and a desktop shortcut, then starts the app. Your data stays in `%LOCALAPPDATA%\BaseCamp`, separate from the program.
+## Works great with
 
-**Update:** in **Settings → App updates**, the **BaseCamp (this PC)** card compares the running build with the project's sources. When they changed, **Update BaseCamp** runs `gradlew createDistributable`, closes the app, swaps in the new files and starts it again by itself. A running Windows program cannot replace its own files, so this restart is the only interruption. The copy you update must be the installed one: a copy started from the build folder is told to run `install.cmd` first. The install log is `%LOCALAPPDATA%\BaseCamp\install.log`.
+- **BudgetSync**: sends your whole budget as a version 2 snapshot (see `docs/sync-contract-v2.md` in that project). BaseCamp shows it read-only; changes are made on the phone.
+- **ToDo**: sends your tasks and study plan. BaseCamp analyses progress and keeps your reviews and portfolio.
 
-**Uninstall:** `powershell -ExecutionPolicy Bypass -File src\main\resources\install.ps1 -Source . -Uninstall` removes the program and its shortcuts and keeps your data.
+## Use your budget with Claude (optional)
 
-## Run and build
+The `budget-mcp` folder in this repository is a small read-only MCP server that lets Claude Code or Claude Desktop answer questions such as "can I afford this?" from your real numbers. It needs Node.js 18 or newer. Setup steps, including the Claude Code and Claude Desktop configuration, are in [budget-mcp/README.md](budget-mcp/README.md).
 
-Needs JDK 17.
+## Roadmap
+
+- Notifications on the desktop when a budget category goes over plan
+- Export of budget history and study progress to CSV and PDF
+- Currency choice instead of a single display currency
+- Multiple phones paired to one PC
+- A proper installer with auto-start with Windows
+- Encrypted transport between phone and PC
+
+## Build from source
+
+Prerequisites: JDK 17 (`JAVA_HOME` set). No other tools are needed; Gradle is included.
 
 ```
 ./gradlew run                    # run from source
 ./gradlew test                   # unit tests
-./gradlew createDistributable    # app folder with BaseCamp.exe, no installer needed
+./gradlew createDistributable    # portable app folder with BaseCamp.exe
 ```
 
-The packaged app is written to `build/compose/binaries/main/app/BaseCamp/`. Data is kept in `%LOCALAPPDATA%\BaseCamp`.
+The portable build is written to `build/compose/binaries/main/app/BaseCamp/`. Zip that `BaseCamp` folder to share it. `install.cmd` builds and installs for the current user into `%LOCALAPPDATA%\Programs\BaseCamp` with Start menu and desktop shortcuts. A copy installed this way can update itself from its project folder under **Settings, App updates**.
 
-## The contract with the phone app
+The "Update phone" feature in **Settings, Phone apps** builds the Android projects from source (`gradlew publishUpdate` in each project folder, which needs the Android SDK) and offers the result to the phone. Set the project folders on each card.
 
-The phone and this app agree on one JSON document (a task list plus the study plan). It is defined by two files that exist in both projects with the same package names:
-
-| File | Role |
-|---|---|
-| `src/main/kotlin/com/bido/todo/sync/SyncModels.kt` | the snapshot the phone sends (`SyncSnapshot`, `SyncTask`, `SyncJson`) |
-| `src/main/kotlin/com/bido/todo/data/PlanModels.kt` | the study-plan model embedded in the snapshot |
-
-The phone's copies live in `../ToDo/app/src/main/java/com/bido/todo/`. **They are the source of truth: change them there first and copy the files here**, and bump `SyncSnapshot.VERSION` if the format changes in a way old readers cannot handle. `SyncJsonTest` guards the round trip.
-
-## Layout
+### Project layout
 
 | Path | What |
 |---|---|
-| `src/main/kotlin/com/bido/basecamp/` | the app: `Main.kt`, screens, `AppState`, `SyncServer`, `Analysis`, `MemoryWriter`, `Storage` |
-| `.../basecamp/theme/` | the phone's theme engine (`Themes.kt`, a copy: change it on the phone first) and `ThemeSource` (follow the phone or not) |
-| `.../basecamp/budget/` | the phone's budget data (`PhoneBudget`, `BudgetMapping`, `BudgetView`) and copies of its `MerchantName`, `CategoryEmoji` and `MonthBounds` |
-| `PhoneUi.kt`, `BudgetUi.kt`, `BudgetPage.kt`, `BudgetPages.kt`, `AppearancePanel.kt` | the phone's components (banner, cards, pills, account badges, entry rows) and the Budget and Appearance pages |
-| `src/test/kotlin/` | tests for the analysis, the server's code check, saving, and the snapshot format |
-| `icon.ico` | Windows icon |
+| `src/main/kotlin/app/basecamp/` | The app: screens, state, sync server, analysis, storage |
+| `src/main/kotlin/app/basecamp/theme/` | The phone's theme engine, copied from BudgetSync |
+| `src/main/kotlin/app/basecamp/budget/` | Budget data model and mapping from the phone's snapshot |
+| `src/main/kotlin/app/todo/`, `app/budgetsync/` | Copies of the phone apps' sync contract files; change them in the phone projects first |
+| `budget-mcp/` | The MCP server and the daily review script |
+
+## Tech stack
+
+Kotlin, Compose Multiplatform for Desktop (Material 3), the JDK's built-in HTTP server, JmDNS for discovery, Gradle. The MCP server is dependency-free Node.js.
+
+## Support
+
+Open a GitHub issue in this repository.
