@@ -15,7 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.AttachMoney
-import androidx.compose.material.icons.rounded.CoffeeDining
+import androidx.compose.material.icons.rounded.LocalCafe
 import androidx.compose.material.icons.rounded.CardMembership
 import androidx.compose.material.icons.rounded.Contactless
 import androidx.compose.material.icons.rounded.CreditCard
@@ -269,7 +269,7 @@ fun categoryColor(category: String): Color = when {
 fun categoryIcon(category: String): ImageVector = when (category) {
     INCOME -> Icons.Rounded.Payments
     TRANSFER -> Icons.Rounded.SwapHoriz
-    "Coffee" -> Icons.Rounded.CoffeeDining
+    "Coffee" -> Icons.Rounded.LocalCafe
     "Going out" -> Icons.Rounded.Restaurant
     "Other" -> Icons.Rounded.MoreHoriz
     else -> Icons.Rounded.ShoppingBag
