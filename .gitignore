@@ -3,3 +3,14 @@
 build/
 .idea/
 *.iml
+
+# Build output and local files
+*.zip
+*.msi
+*.exe
+*.jks
+*.keystore
+local.properties
+signing.env
+node_modules/
+*.log

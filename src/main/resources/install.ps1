@@ -14,10 +14,6 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $logDir = Join-Path $env:LOCALAPPDATA 'BaseCamp'
-# Earlier versions were called ToDoDesk. Move their data (settings, pairing code, history) over before anything creates
-# the new folder; the app does the same on its first start in case this step could not.
-$oldData = Join-Path $env:LOCALAPPDATA 'ToDoDesk'
-if (-not $Uninstall -and -not (Test-Path $logDir) -and (Test-Path $oldData)) { Move-Item $oldData $logDir -ErrorAction SilentlyContinue }
 New-Item -ItemType Directory -Force $logDir | Out-Null
 $log = Join-Path $logDir 'install.log'
 function Log($message) { "$(Get-Date -Format s)  $message" | Add-Content -Path $log }
@@ -71,17 +67,8 @@ try {
         $link.TargetPath = $exe
         $link.WorkingDirectory = $Target
         $link.IconLocation = "$exe,0"
-        $link.Description = 'BaseCamp - Projects Dashboard'
+        $link.Description = 'BaseCamp - desktop hub for BudgetSync and ToDo'
         $link.Save()
-    }
-    # Earlier versions were installed as ToDoDesk: remove that copy and its shortcuts, which this one replaces.
-    if (-not $NoShortcuts) {
-        $oldDir = Join-Path $env:LOCALAPPDATA 'Programs\ToDoDesk'
-        Remove-Item (Join-Path ([Environment]::GetFolderPath('Programs')) 'ToDoDesk.lnk'), (Join-Path ([Environment]::GetFolderPath('Desktop')) 'ToDoDesk.lnk') -ErrorAction SilentlyContinue
-        if (Test-Path (Join-Path $oldDir 'ToDoDesk.exe')) {
-            Remove-Item $oldDir -Recurse -Force -ErrorAction SilentlyContinue
-            Log "Removed the old ToDoDesk install in $oldDir"
-        }
     }
     Log ($(if ($first) { 'Installed' } else { 'Updated' }) + " BaseCamp in $Target")
 } catch {

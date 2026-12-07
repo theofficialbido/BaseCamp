@@ -31,7 +31,7 @@ dependencies {
 
 compose.desktop {
     application {
-        mainClass = "com.bido.basecamp.MainKt"
+        mainClass = "app.basecamp.MainKt"
         jvmArgs += listOf(
             "-Dbasecamp.build=$appVersionCode", "-Dbasecamp.version=$appVersionName",
             // A single-user dashboard: one GC thread and a capped heap start faster and idle lighter than the G1 defaults.
@@ -41,11 +41,11 @@ compose.desktop {
             targetFormats(TargetFormat.Msi)
             packageName = "BaseCamp"
             packageVersion = "1.0.0"
-            description = "Progress tracker for the ToDo phone app"
+            description = "Desktop hub for the BudgetSync and ToDo phone apps"
             // The packaged runtime is trimmed; the sync server needs the JDK's built-in HTTP server module.
             modules("jdk.httpserver", "java.xml", "java.naming", "java.sql", "java.desktop", "java.logging", "jdk.unsupported")
             windows {
-                menuGroup = "ToDo"
+                menuGroup = "BaseCamp"
                 shortcut = true
                 iconFile.set(project.file("icon.ico"))
             }
