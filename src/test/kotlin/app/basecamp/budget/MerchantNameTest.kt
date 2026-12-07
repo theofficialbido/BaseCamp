@@ -40,7 +40,7 @@ class MerchantNameTest {
     }
 
     @Test fun collapsesWhitespace() {
-        assertEquals("Sample Cafe Cairo", MerchantName.clean("  GEIDEA*DEUTSCH   REST\t CAIRO  "))
+        assertEquals("Sample Cafe Cairo", MerchantName.clean("  GEIDEA*SAMPLE   CAFE\t CAIRO  "))
         assertEquals("Sample Cafe", MerchantName.clean("GEIDEA * DEUTSCH REST"))
     }
 

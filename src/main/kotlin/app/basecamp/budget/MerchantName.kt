@@ -9,7 +9,7 @@ package app.basecamp.budget
  *   Paymob, Fawry, …). Repeated prefixes go too.
  *   If nothing would be left, the text is kept.
  * - Runs of whitespace become one space; stray '*' at either end are trimmed.
- * - Words written entirely in capitals are put in Title Case ("DEUTSCH" -> "Deutsch", "AL-AHLY" -> "Al-Ahly"),
+ * - Words written entirely in capitals are put in Title Case ("SAMPLE" -> "Sample", "AL-AHLY" -> "Al-Ahly"),
  *   except common acronyms (ATM, IPN, KFC, QNB, …) and words with digits. Mixed-case words and Arabic are left alone.
  */
 object MerchantName {
