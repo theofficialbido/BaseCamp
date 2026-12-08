@@ -41,6 +41,12 @@ Everything stays on your own devices. There is no account, no cloud service and 
 - Ctrl+1 to Ctrl+4 switch pages, F5 refreshes the budget, Esc closes a category or account page.
 - Home screen with a card per project, today at a glance and a merged "Needs attention" list.
 
+## Screenshots
+
+<p align="center"><img src="docs/screenshots/home.png" alt="Home dashboard" width="900"></p>
+
+Shown with sample budget data.
+
 ## Download and install
 
 1. Open the [latest release](../../releases/latest) and download **BaseCamp-windows-x64.zip**.
