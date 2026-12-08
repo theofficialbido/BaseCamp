@@ -94,6 +94,26 @@ class GithubUpdateTest {
         assertNull(GithubRules.findPackageRoot(staging))
     }
 
+    @Test fun unzipAcceptsBackslashEntriesFromCompressArchive() {
+        val tmp = Files.createTempDirectory("gh-backslash").toFile()
+        val zip = File(tmp, "ps.zip")
+        ZipOutputStream(zip.outputStream()).use {
+            it.putNextEntry(ZipEntry("BaseCamp\\BaseCamp.exe")); it.write(1); it.closeEntry()
+            it.putNextEntry(ZipEntry("BaseCamp\\app\\")); it.closeEntry()
+            it.putNextEntry(ZipEntry("BaseCamp\\app\\BaseCamp.cfg")); it.write(1); it.closeEntry()
+        }
+        val staging = File(tmp, "staging").apply { mkdirs() }
+        GithubRules.unzip(zip, staging)
+        assertTrue(File(staging, "BaseCamp/app").isDirectory)
+        assertTrue(File(staging, "BaseCamp/app/BaseCamp.cfg").isFile)
+        assertEquals(File(staging, "BaseCamp"), GithubRules.findPackageRoot(staging))
+
+        val bad = File(tmp, "bad.zip")
+        ZipOutputStream(bad.outputStream()).use { it.putNextEntry(ZipEntry("..\\evil.txt")); it.write(1); it.closeEntry() }
+        assertFailsWith<java.io.IOException> { GithubRules.unzip(bad, File(tmp, "out").apply { mkdirs() }) }
+        assertFalse(File(tmp, "evil.txt").exists())
+    }
+
     @Test fun installDirNeedsAPackagedBaseCampFolder() {
         val tmp = Files.createTempDirectory("gh-install").toFile()
         val home = File(tmp, "BaseCamp").apply { mkdirs() }

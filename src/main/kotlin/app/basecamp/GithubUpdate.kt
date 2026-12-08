@@ -121,9 +121,11 @@ object GithubRules {
         ZipInputStream(zip.inputStream().buffered()).use { zin ->
             while (true) {
                 val e = zin.nextEntry ?: break
-                val target = File(root, e.name).canonicalFile
+                // Zips made by Windows PowerShell 5.1 (Compress-Archive) use backslashes, even for folders.
+                val name = e.name.replace('\\', '/')
+                val target = File(root, name).canonicalFile
                 if (target != root && !target.path.startsWith(root.path + File.separator)) throw IOException("The update contains an unsafe path: " + e.name)
-                if (e.isDirectory) { target.mkdirs(); continue }
+                if (name.endsWith('/')) { target.mkdirs(); continue }
                 target.parentFile.mkdirs()
                 target.outputStream().use { out ->
                     val buf = ByteArray(64 * 1024)
