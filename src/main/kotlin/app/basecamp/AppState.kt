@@ -104,9 +104,15 @@ class AppState(
         projectDir = { File(settings.project(it)) },
     )
     val desktopUpdate = DesktopUpdate({ File(settings.desktopProject) }, File(dir.root, "update" + File.separator + "desktop"))
+    val githubUpdate = GithubUpdater(
+        BuildInfo.updateRepo, BuildInfo.version, File(dir.root, "update" + File.separator + "github"),
+        GithubRules.installDir(System.getProperty("jpackage.app-path"), ProcessHandle.current().info().command().orElse(null)),
+        onChecked = { t -> settings = settings.copy(lastUpdateCheck = t).also { it.save(dir) } },
+    )
 
     private val io = Executors.newSingleThreadExecutor { r -> Thread(r, "basecamp-io").apply { isDaemon = true } }
     private var server: SyncServer? = null
+    private var lastAutoUpdateTry = 0L
 
     init {
         runCatching {
@@ -182,6 +188,12 @@ class AppState(
 
     /** Called periodically by the UI so "today" rolls over at midnight. */
     fun tick() {
+        val clock = System.currentTimeMillis()
+        // A failed background check is retried after an hour, not every minute.
+        if (background && settings.autoUpdateCheck && GithubRules.checkDue(settings.lastUpdateCheck, clock) && clock - lastAutoUpdateTry > 3_600_000) {
+            lastAutoUpdateTry = clock
+            githubUpdate.checkAsync(manual = false)
+        }
         val now = LocalDate.now().toEpochDay()
         if (now != today) today = now
         val t = System.currentTimeMillis()
@@ -215,6 +227,16 @@ class AppState(
 
     fun setFollowPhoneTheme(on: Boolean) {
         settings = settings.copy(followPhoneTheme = on).also { it.save(dir) }
+    }
+
+    fun setAutoUpdateCheck(on: Boolean) {
+        settings = settings.copy(autoUpdateCheck = on).also { it.save(dir) }
+    }
+
+    /** "Update and restart": downloads the GitHub release, then closes the app so the helper can swap the files and restart it. */
+    fun installGithubUpdate() = githubUpdate.install {
+        shutdown()
+        kotlin.system.exitProcess(0)
     }
 
     fun setMemoryDir(path: String) {

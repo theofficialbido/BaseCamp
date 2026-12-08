@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Checklist
@@ -133,12 +134,17 @@ private fun Root(app: AppState, nav: Nav) {
         CompositionLocalProvider(LocalCompact provides compact) {
             Row(Modifier.fillMaxSize()) {
                 Sidebar(app, nav, compact)
-                Box(Modifier.weight(1f).fillMaxSize()) {
-                    when (nav.page) {
-                        Page.HOME -> HomeScreen(app, nav)
-                        Page.TASKS -> TodoPage(app, nav)
-                        Page.BUDGET -> BudgetPage(app, nav)
-                        Page.SETTINGS -> SettingsScreen(app)
+                androidx.compose.foundation.layout.Column(Modifier.weight(1f).fillMaxSize()) {
+                    if (nav.page != Page.SETTINGS) {
+                        UpdateBanner(app)
+                    }
+                    Box(Modifier.weight(1f).fillMaxSize()) {
+                        when (nav.page) {
+                            Page.HOME -> HomeScreen(app, nav)
+                            Page.TASKS -> TodoPage(app, nav)
+                            Page.BUDGET -> BudgetPage(app, nav)
+                            Page.SETTINGS -> SettingsScreen(app)
+                        }
                     }
                 }
             }

@@ -102,6 +102,8 @@ fun SettingsScreen(app: AppState) {
                 )
             }
 
+            UpdatesPanel(app)
+
             PhoneAppsPanel(app)
 
             Panel(Modifier.fillMaxWidth()) {

@@ -26,6 +26,9 @@ Everything stays on your own devices. There is no account, no cloud service and 
 - Charts: planned against done hours per week, running total, overdue work over time, tasks completed per day and hours by kind.
 - A weekly review form (hours done, energy, what went well, blockers, what you learned, next focus) and a portfolio tracker for write-ups, projects, labs and certificates.
 
+**Automatic updates**
+- BaseCamp checks the project's GitHub releases about once a day (switch it off in **Settings, Updates**, or press "Check now"). When a newer version is out, a banner offers **Update and restart**: it downloads the release zip from GitHub, checks it, replaces the app folder and restarts. The old folder is kept next to it as `BaseCamp.old` and put back automatically if the copy fails. Your data is not touched. Updating needs a copy started from `BaseCamp.exe` (not `gradlew run`).
+
 **One-click phone updates (optional, for source builds)**
 - If you build the phone apps from source, BaseCamp can build them, offer the new APK to the phone and let the phone install it on its next sync.
 
@@ -59,7 +62,7 @@ Requirements: Windows 10 or 11, 64-bit. The phone and the PC must be on the same
 
 ## Privacy and permissions
 
-- All data stays on your PC and your phone. BaseCamp makes no connections to the internet and has no analytics.
+- All data stays on your PC and your phone. There is no analytics. The only internet connection is the update check, which contacts `api.github.com` (and `github.com` and `githubusercontent.com` to download an update); it sends no personal data and can be switched off in Settings, Updates.
 - Phones talk to BaseCamp over plain HTTP on your private network. Every request is signed with your pairing code (HMAC-SHA256 over the request with a timestamp), so the code itself never crosses the network and a changed request is refused. The server answers private-network addresses only and only accepts snapshots.
 - BaseCamp announces itself on the local network (mDNS) so the phone can find it.
 
@@ -101,7 +104,7 @@ Prerequisites: JDK 17 (`JAVA_HOME` set). No other tools are needed; Gradle is in
 ./gradlew createDistributable    # portable app folder with BaseCamp.exe
 ```
 
-The portable build is written to `build/compose/binaries/main/app/BaseCamp/`. Zip that `BaseCamp` folder to share it. `install.cmd` builds and installs for the current user into `%LOCALAPPDATA%\Programs\BaseCamp` with Start menu and desktop shortcuts. A copy installed this way can update itself from its project folder under **Settings, App updates**.
+The portable build is written to `build/compose/binaries/main/app/BaseCamp/`. Zip that `BaseCamp` folder to share it. `install.cmd` builds and installs for the current user into `%LOCALAPPDATA%\Programs\BaseCamp` with Start menu and desktop shortcuts. A copy installed this way can also rebuild itself from its project folder under **Settings, App updates** (the GitHub updater above is the default).
 
 The "Update phone" feature in **Settings, Phone apps** builds the Android projects from source (`gradlew publishUpdate` in each project folder, which needs the Android SDK) and offers the result to the phone. Set the project folders on each card.
 

@@ -86,6 +86,10 @@ data class AppSettings(
     val themeAccent: Int = Themes.DEFAULT_CUSTOM_ACCENT,
     /** Use the Budget phone's theme from its snapshot when it sends one; BaseCamp's own choice otherwise. On by default. */
     val followPhoneTheme: Boolean = true,
+    /** Look for a newer GitHub release by itself, at most once a day. On by default. */
+    val autoUpdateCheck: Boolean = true,
+    /** When the last successful update check happened (epoch millis), 0 for never. */
+    val lastUpdateCheck: Long = 0,
 ) {
     companion object {
         const val DEFAULT_PORT = 8765
@@ -144,6 +148,8 @@ data class AppSettings(
                 themePreset = o?.optString("themePreset").orEmpty().takeIf { it == Themes.CUSTOM || Themes.preset(it) != null } ?: Themes.DEFAULT,
                 themeAccent = ThemeSource.parseHex(o?.optString("themeAccent")) ?: Themes.DEFAULT_CUSTOM_ACCENT,
                 followPhoneTheme = o?.optBoolean("followPhoneTheme", true) ?: true,
+                autoUpdateCheck = o?.optBoolean("autoUpdateCheck", true) ?: true,
+                lastUpdateCheck = o?.optLong("lastUpdateCheck", 0) ?: 0,
             )
             if (o == null || o.optString("token") != settings.token) settings.save(dir)
             return settings
@@ -159,6 +165,7 @@ data class AppSettings(
         val o = JSONObject().put("token", token).put("port", port).put("memoryDir", memoryDir).put("theme", theme.name)
             .put("workbookPath", workbookPath).put("todoProject", todoProject).put("budgetProject", budgetProject).put("desktopProject", desktopProject)
             .put("themePreset", themePreset).put("themeAccent", Themes.hex(themeAccent)).put("followPhoneTheme", followPhoneTheme)
+            .put("autoUpdateCheck", autoUpdateCheck).put("lastUpdateCheck", lastUpdateCheck)
         writeAtomic(dir.settingsFile, o.toString(2))
     }
 }

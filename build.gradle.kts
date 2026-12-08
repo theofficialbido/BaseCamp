@@ -11,7 +11,9 @@ kotlin { jvmToolchain(17) }
 // The same build number as the phone apps: minutes since 2026-01-01, so every build is newer than the last and the app
 // can tell when it was built. Settings compares it with the sources to offer "Update BaseCamp".
 val appVersionCode = ((System.currentTimeMillis() - 1_767_225_600_000L) / 60_000L).toInt()
-val appVersionName = "1.1"
+val appVersionName = "1.2"
+// Where the in-app updater looks for releases ("owner/repo"). Forks can build with -PupdateRepo=owner/repo.
+val updateRepo = (findProperty("updateRepo") as String?) ?: "theofficialbido/BaseCamp"
 
 dependencies {
     implementation(compose.desktop.currentOs)
@@ -27,6 +29,26 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlin.test)
+}
+
+// Stamps the version and release repo into the app, so they are known even when it is not started from the jpackage launcher.
+val buildInfoDir = layout.buildDirectory.dir("generated/buildinfo")
+val generateBuildInfo by tasks.registering {
+    val out = buildInfoDir
+    val v = appVersionName
+    val r = updateRepo
+    inputs.property("v", v)
+    inputs.property("r", r)
+    outputs.dir(out)
+    doLast {
+        val f = out.get().file("basecamp-build.properties").asFile
+        f.parentFile.mkdirs()
+        f.writeText("version=$v\nupdateRepo=$r\n")
+    }
+}
+tasks.processResources {
+    dependsOn(generateBuildInfo)
+    from(buildInfoDir)
 }
 
 compose.desktop {
