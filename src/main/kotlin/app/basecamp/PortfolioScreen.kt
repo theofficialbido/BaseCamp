@@ -42,6 +42,7 @@ import java.time.LocalDate
 fun PortfolioScreen(app: AppState) {
     var editing by remember { mutableStateOf<PortfolioItem?>(null) }
     var adding by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf<PortfolioItem?>(null) }
     val items = app.portfolio
     val published = items.count { it.status == PortfolioStatus.PUBLISHED }
 
@@ -104,8 +105,22 @@ fun PortfolioScreen(app: AppState) {
             title = "Edit item",
             onDismiss = { editing = null },
             onSave = { updated -> if (app.savePortfolio(items.map { if (it.id == updated.id) updated else it })) editing = null },
-            onDelete = { if (app.savePortfolio(items.filter { it.id != item.id })) editing = null },
+            onDelete = { deleting = item },
             error = app.saveError,
+        )
+    }
+    deleting?.let { item ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text("Delete this item?") },
+            text = { Text("\"${item.title}\" is removed from your portfolio. This cannot be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    deleting = null
+                    if (app.savePortfolio(items.filter { it.id != item.id })) editing = null
+                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } },
         )
     }
 }
