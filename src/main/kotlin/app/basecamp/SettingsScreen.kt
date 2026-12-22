@@ -74,7 +74,7 @@ fun SettingsScreen(app: AppState) {
                 Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
                     Column {
                         Subtle("Address", size = 12)
-                        if (addresses.isEmpty()) Text("No network address found", color = Warn)
+                        if (addresses.isEmpty()) Text("No network address found", color = textTone(Warn))
                         addresses.forEach { Text(it, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace) }
                     }
                     Column {
@@ -135,7 +135,7 @@ fun SettingsScreen(app: AppState) {
                     OutlinedButton(onClick = { app.refreshBudget() }) { Text("Check now") }
                     Text(
                         app.budgetStatusText(),
-                        color = if (app.budgetFresh() == Freshness.LIVE) Good else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (app.budgetFresh() == Freshness.LIVE) textTone(Good) else MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 13.sp, modifier = Modifier.padding(start = 12.dp),
                     )
                 }

@@ -52,7 +52,7 @@ fun UpdateStatus.label(): String = when (this) {
 fun UpdateStatus.tone() = when (this) {
     UpdateStatus.UP_TO_DATE -> Good
     UpdateStatus.OUT_OF_DATE -> Warn
-    UpdateStatus.SENT -> androidx.compose.ui.graphics.Color(0xFF4553C4)
+    UpdateStatus.SENT -> SentTone
     UpdateStatus.NEVER_REPORTED -> NeutralGrey
 }
 
@@ -88,7 +88,7 @@ private fun DesktopAppCard(app: AppState, i: DesktopUpdateInfo) {
             Box(Modifier.padding(start = 12.dp).size(9.dp).background(status.tone(), CircleShape))
             Text(
                 if (running == null) "Development run" else status.label(),
-                color = status.tone(), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp),
+                color = textTone(status.tone()), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp),
             )
         }
         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
@@ -128,7 +128,7 @@ private fun DevVersionColumn(devVersion: String?, sourceChangedAt: Long?) {
     Column {
         Subtle("Latest in development", size = 12)
         if (sourceChangedAt == null) {
-            Text("Project not found", fontSize = 14.sp, color = Warn)
+            Text("Project not found", fontSize = 14.sp, color = textTone(Warn))
         } else {
             Text(devVersion ?: "Version not set", fontFamily = FontFamily.Monospace, fontSize = 14.sp)
             Subtle("Last changed " + whenText(sourceChangedAt), size = 12)
@@ -177,7 +177,7 @@ private fun PhoneAppCard(app: AppState, a: PhoneApp, i: PhoneAppInfo) {
             Box(Modifier.padding(start = 12.dp).size(9.dp).background(status.tone(), CircleShape))
             Text(
                 if (status == UpdateStatus.SENT && a == PhoneApp.BUDGET) "Ready, waiting for the phone to check" else status.label(),
-                color = status.tone(), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp),
+                color = textTone(status.tone()), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp),
             )
         }
         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {

@@ -116,7 +116,7 @@ private fun ProjectCard(
 private fun MiniStat(label: String, value: String, modifier: Modifier = Modifier, tone: Color? = null) {
     Column(modifier) {
         Subtle(label, size = 12)
-        Text(value, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = tone ?: MaterialTheme.colorScheme.onSurface)
+        Text(value, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = tone?.let { textTone(it) } ?: MaterialTheme.colorScheme.onSurface)
     }
 }
 

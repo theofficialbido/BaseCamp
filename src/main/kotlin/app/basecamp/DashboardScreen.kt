@@ -104,7 +104,7 @@ fun DashboardScreen(app: AppState, onOpenSettings: () -> Unit) {
 
             if (last != null && app.nowMillis - last > 24L * 60 * 60 * 1000) {
                 Panel(Modifier.fillMaxWidth()) {
-                    Text("Phone data is ${ago(last, app.nowMillis)}", fontWeight = FontWeight.SemiBold, color = Warn)
+                    Text("Phone data is ${ago(last, app.nowMillis)}", fontWeight = FontWeight.SemiBold, color = textTone(Warn))
                     Subtle("Progress below may be out of date. Open the phone app on the same Wi-Fi to refresh.")
                 }
             }
@@ -132,7 +132,7 @@ private fun BehindCard(a: Analysis) {
     Panel(Modifier.fillMaxWidth()) {
         Text(
             plural(a.overdueTasks.size, "overdue task") + ", ${formatMinutes(a.overdueMinutes)} of work",
-            color = a.status.color(), fontWeight = FontWeight.Bold, fontSize = 18.sp,
+            color = textTone(a.status.color()), fontWeight = FontWeight.Bold, fontSize = 18.sp,
         )
         Subtle(
             "Your own rule is to shift, not squeeze. On the phone: Plan screen, Behind? Shift the plan by " +
