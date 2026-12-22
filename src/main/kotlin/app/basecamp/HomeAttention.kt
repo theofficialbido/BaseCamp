@@ -3,20 +3,29 @@ package app.basecamp
 import androidx.compose.ui.graphics.Color
 import app.basecamp.budget.money
 
-/** One line in the Home needs-attention list, with where tapping it should go. */
-data class Attention(val text: String, val tone: Color, val page: Page, val tab: Int? = null)
+/**
+ * One line in the Home needs-attention list, with where tapping it should go. [project] is the one it is about, which
+ * differs from [page] when the remedy is in Settings; null for BaseCamp itself.
+ */
+data class Attention(
+    val text: String, val tone: Color, val page: Page, val tab: Int? = null,
+    val project: Page? = page.takeIf { it != Page.SETTINGS },
+)
+
+/** The lines about [project], or all of them for null. */
+fun List<Attention>.about(project: Page?): List<Attention> = if (project == null) this else filter { it.project == project }
 
 private const val PHONE_STALE_MS = 24L * 60 * 60 * 1000
 
-/** Merges what needs a look from both projects, worst first, at most limit lines. */
-fun attentionItems(app: AppState, limit: Int = 5): List<Attention> {
+/** Merges what needs a look from both projects, worst first. */
+fun attentionItems(app: AppState): List<Attention> {
     val out = ArrayList<Attention>()
     val a = app.analysis
     val snap = app.snapshot
 
     val last = app.lastSyncMillis
     if (snap != null && last != null && app.nowMillis - last > PHONE_STALE_MS) {
-        out += Attention("Phone data is " + ago(last, app.nowMillis) + ". Open the ToDo app on the same Wi-Fi.", Warn, Page.SETTINGS)
+        out += Attention("Phone data is " + ago(last, app.nowMillis) + ". Open the ToDo app on the same Wi-Fi.", Warn, Page.SETTINGS, project = Page.TASKS)
     }
     if (a.overdueTasks.isNotEmpty()) {
         val n = a.overdueTasks.size
@@ -48,7 +57,10 @@ fun attentionItems(app: AppState, limit: Int = 5): List<Attention> {
     }
     app.phoneUpdates.info.forEach { (p, i) ->
         if (i.status == UpdateStatus.OUT_OF_DATE) {
-            out += Attention("The " + p.label + " app on the phone is out of date. Update it from Settings.", Warn, Page.SETTINGS)
+            out += Attention(
+                "The " + p.label + " app on the phone is out of date. Update it from Settings.", Warn, Page.SETTINGS,
+                project = if (p == PhoneApp.TODO) Page.TASKS else Page.BUDGET,
+            )
         }
     }
     when (app.budgetFresh()) {
@@ -58,7 +70,7 @@ fun attentionItems(app: AppState, limit: Int = 5): List<Attention> {
     }
 
     fun rank(c: Color) = if (c == Bad) 0 else if (c == Warn) 1 else 2
-    return out.sortedBy { rank(it.tone) }.take(limit)
+    return out.sortedBy { rank(it.tone) }
 }
 
 /** A budget status as one of the three attention tones (ranking needs plain colours, not the themed ones). */

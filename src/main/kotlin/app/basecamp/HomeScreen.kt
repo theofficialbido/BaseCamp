@@ -221,8 +221,8 @@ private fun BudgetCard(app: AppState, nav: Nav, modifier: Modifier) {
 @Composable
 private fun AttentionPanel(app: AppState, nav: Nav) {
     var filter by remember { mutableStateOf(0) }
-    val items = attentionItems(app, 12)
-        .filter { filter == 0 || (filter == 1 && it.page == Page.TASKS) || (filter == 2 && it.page == Page.BUDGET) }.take(6)
+    val project = listOf(null, Page.TASKS, Page.BUDGET)[filter]
+    val items = attentionItems(app).about(project).take(6)
     Panel(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { SectionTitle("Needs attention") }
@@ -236,7 +236,7 @@ private fun AttentionPanel(app: AppState, nav: Nav) {
         if (items.isEmpty()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(10.dp).background(Good, CircleShape))
-                Text("All clear. Nothing needs your attention right now.", modifier = Modifier.padding(start = 10.dp))
+                Text(if (project == null) "All clear. Nothing needs your attention right now." else "Nothing in ${project.label} needs your attention right now.", modifier = Modifier.padding(start = 10.dp))
             }
         }
         items.forEach {
