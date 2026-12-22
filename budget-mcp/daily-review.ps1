@@ -51,7 +51,7 @@ Then write a short Markdown review (max ~15 lines):
 3. Money in or moved between accounts today, if any.
 4. 'Watch your spending': categories at WATCH/OVER/at risk, and the safe amount per day for the rest of the month. If nothing, say so.
 5. Account balances in one line.
-If the data is stale (more than a day old), say so in the headline. Use only the tools' numbers; never estimate.
+If the data is stale (more than a day old), or daily_review has a NOTE that nothing from today has arrived, say so in the headline and never call that spending today's. Use only the tools' numbers; never estimate.
 '@
 
 try {

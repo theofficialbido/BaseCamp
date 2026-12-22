@@ -233,6 +233,11 @@ function dailyReview(a) {
   const received = inc.reduce((x, e) => x + entryAmt(e), 0);
   const safe = s.safePerDay;
   const L = [`# Daily review, ${dayLabel(date)}`];
+  // Nobody asked for a particular day, so they expect today: say so when the phone has not synced since an earlier one.
+  const pcToday = ymd(new Date());
+  const note = !a.date && date < pcToday
+    ? `The phone last synced on ${dayLabel(date)}, so this is that day's review. Nothing from today (${dayLabel(pcToday)}) has arrived yet.` : null;
+  if (note) L.push(`> NOTE: ${note}`);
   if (snap.today && snap.today !== date) L.push(`(Phone's own date at last sync: ${dayLabel(snap.today)}.)`);
   if (!day.length) L.push('No entries recorded for this day.');
   if (ex.length) L.push('\n## Spent\n' + table(['Amount', 'Category', 'What', 'Where', 'Account'], ex.map((e) => [money(e.amount), e.category, e.description, e.place, e.account])));
@@ -248,8 +253,9 @@ function dailyReview(a) {
   else if (spent > safe) verdict = `Above your safe daily amount by ${money(spent - safe)}`;
   else verdict = 'On track';
   if (hit.some((c) => c.status === 'OVER')) verdict += '; at least one category is over plan';
+  if (note) verdict += `; for ${dayLabel(date)}, not today`;
   L.push(`\n**Verdict:** ${verdict}.`);
-  L.push('\n' + jsonBlock({ date, spent, received, safePerDay: safe, verdict, expenses: ex.map(entryJson), income: inc.map(entryJson), transfers: tr.map(entryJson) }));
+  L.push('\n' + jsonBlock({ date, ...(note ? { note } : {}), spent, received, safePerDay: safe, verdict, expenses: ex.map(entryJson), income: inc.map(entryJson), transfers: tr.map(entryJson) }));
   return withFresh(d, L.join('\n'));
 }
 
