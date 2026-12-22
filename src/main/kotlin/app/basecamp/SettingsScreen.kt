@@ -41,6 +41,7 @@ fun SettingsScreen(app: AppState) {
     val addresses = remember(app.serverRunning) { SyncServer.localAddresses() }
     var portText by remember(app.settings.port) { mutableStateOf(app.settings.port.toString()) }
     var copied by remember { mutableStateOf<String?>(null) }
+    var promptCopied by remember { mutableStateOf(false) }
     var confirmNewCode by remember { mutableStateOf(false) }
 
     if (confirmNewCode) {
@@ -184,9 +185,10 @@ fun SettingsScreen(app: AppState) {
                     OutlinedButton(onClick = { app.refreshMemory() }) { Text("Rebuild files") }
                     OutlinedButton(onClick = {
                         clipboard.setText(AnnotatedString(MemoryWriter.starterPrompt(app.memoryFolder)))
-                        copied = "Starter prompt copied. Paste it into Claude in any project."
+                        promptCopied = true
                     }) { Text("Copy starter prompt for Claude") }
                 }
+                if (promptCopied) Subtle("Starter prompt copied. Paste it into Claude in any project.", Modifier.padding(top = 8.dp))
                 Subtle(
                     "Tip: add this folder to a Claude project or start Claude Code inside it. The CLAUDE.md file " +
                         "explains every file to Claude.",
