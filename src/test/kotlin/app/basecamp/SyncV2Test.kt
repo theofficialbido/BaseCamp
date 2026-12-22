@@ -53,6 +53,17 @@ class SyncV2Test {
         """.trimIndent()
     }
 
+    @Test
+    fun thePhonesPingAnswersWithoutAWorkbook() {
+        val base = start()
+        val b = HttpRequest.newBuilder(URI("$base/api/budget/state")).GET()
+        RequestSigner.headers(token, "GET", "/api/budget/state", null).forEach { (k, v) -> b.header(k, v) }
+        val r = http.send(b.build(), HttpResponse.BodyHandlers.ofString())
+        assertEquals(200, r.statusCode())
+        assertFalse(r.body().contains("\"log\""), r.body())
+        assertEquals(200, post(base, sample()).statusCode())
+    }
+
     private fun post(base: String, body: String, code: String = token): HttpResponse<String> {
         val h = RequestSigner.headers(code, "POST", "/api/budget/sync", body.toByteArray())
         val b = HttpRequest.newBuilder(URI("$base/api/budget/sync")).POST(HttpRequest.BodyPublishers.ofString(body))
