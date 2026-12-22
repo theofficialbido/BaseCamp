@@ -211,7 +211,7 @@ private fun BudgetCard(app: AppState, nav: Nav, modifier: Modifier) {
         }
         if (s == null) return@ProjectCard
         CardProgress(if (s.planned > 0) (s.spent / s.planned).toFloat() else 0f, statusColor(s.status))
-        Subtle("Spent " + egp(s.spent) + " of " + egp(s.planned) + " EGP planned", size = 13)
+        Subtle("Spent " + egp(s.spent) + (if (s.planned > 0) " of " + egp(s.planned) + " EGP planned" else " EGP, no plan set"), size = 13)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             MiniStat("Safe per day" + atLastSync(b), moneyWhole(s.safePerDay, down = true), Modifier.weight(1f))
             MiniStat("Income", egp(s.received) + " EGP", Modifier.weight(1f))

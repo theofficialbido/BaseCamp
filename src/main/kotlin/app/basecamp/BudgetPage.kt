@@ -322,8 +322,9 @@ private fun PaceCard(s: PhoneSummary) {
                     Text("Month-end projection not available yet", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     Text(
-                        "At this pace: ${egp(projected)} of ${egp(s.planned)} planned", style = MaterialTheme.typography.bodySmall,
-                        color = if (projected > s.planned) watchColor() else MaterialTheme.colorScheme.onSurfaceVariant,
+                        if (s.planned > 0) "At this pace: ${egp(projected)} of ${egp(s.planned)} planned" else "At this pace: ${egp(projected)} EGP this month",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (s.planned > 0 && projected > s.planned) watchColor() else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 s.atRisk.firstOrNull()?.let { c ->
@@ -360,7 +361,7 @@ internal fun CategoryCard(t: CategoryLine, onClick: () -> Unit) {
                 Spacer(Modifier.width(Spacing.md))
                 Column(Modifier.weight(1f)) {
                     Text(t.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("${egp(t.actual)} of ${egp(t.planned)} EGP", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    Text(if (t.planned > 0) "${egp(t.actual)} of ${egp(t.planned)} EGP" else "${egp(t.actual)} EGP, no plan set", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
                 Spacer(Modifier.width(Spacing.sm))
                 Pill(t.status, color)
