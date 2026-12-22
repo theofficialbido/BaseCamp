@@ -130,9 +130,9 @@ class GradleRunner(private val task: String = "publishUpdate") : BuildRunner {
 }
 
 /**
- * Keeps the phone apps up to date. "Update phone" builds the APK if needed and offers it; the phone learns about the
- * offer in the answer to its next sync, downloads the APK from this app and installs it. The laptop can never call the
- * phone, so this is the only way in.
+ * Keeps the phone apps up to date. "Update phone" builds the APK if needed and offers it. ToDo learns about the offer in
+ * the answer to its next sync; Budget Tracker finds the build when it checks for updates with BaseCamp as its source.
+ * Either then downloads the APK from this app and installs it. The laptop can never call the phone, so this is the only way in.
  */
 class PhoneUpdates(
     private val stateFile: File,
@@ -206,7 +206,9 @@ class PhoneUpdates(
                 edit(app) {
                     it.copy(
                         offered = pub.versionCode, working = null, failed = false,
-                        message = "Sent " + pub.label + ". The phone installs it on its next sync: open the app on the phone to sync now.",
+                        // The Budget app does not look at sync answers; it asks for the build when it checks for updates.
+                        message = if (app == PhoneApp.BUDGET) "Ready: " + pub.label + ". On the phone, open Settings, set Update source to BaseCamp and tap Check now."
+                        else "Sent " + pub.label + ". The phone installs it on its next sync: open the app on the phone to sync now.",
                     )
                 }
                 save()
