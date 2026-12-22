@@ -20,6 +20,17 @@ object MemoryWriter {
     private fun d(epochDay: Long?): String = epochDay?.let { LocalDate.ofEpochDay(it).format(dayFmt) } ?: "-"
     private fun iso(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).toString()
 
+    private const val MARKER = "written by the BaseCamp Windows app"
+    private val FILES = listOf("CLAUDE.md", "progress.md", "progress.json", "history.csv", "portfolio.md", "reviews.md", "plan.json", "plan.md")
+
+    /** Where to write when the user picks [chosen]: that folder, or a new one inside it when it holds files of the same names that are not ours. */
+    fun folderFor(chosen: File): File {
+        fun usable(d: File) = FILES.none { File(d, it).exists() } ||
+            runCatching { File(d, "CLAUDE.md").readText().contains(MARKER) }.getOrDefault(false)
+        if (usable(chosen)) return chosen
+        return generateSequence(1) { it + 1 }.map { File(chosen, "BaseCamp Notes" + if (it == 1) "" else " $it") }.first(::usable)
+    }
+
     fun write(
         dir: File,
         snapshot: SyncSnapshot?,
@@ -49,7 +60,7 @@ object MemoryWriter {
     private fun claudeMd(s: SyncSnapshot?): String = buildString {
         appendLine("# Progress notes: study progress and portfolio")
         appendLine()
-        appendLine("This folder is written by the BaseCamp Windows app. It is the user's long-term record of what they")
+        appendLine("This folder is $MARKER. It is the user's long-term record of what they")
         appendLine("are learning, how far along they are, and what they have built. Read it for context when helping")
         appendLine("with future projects: it tells you their skills, gaps, goals and habits.")
         appendLine()

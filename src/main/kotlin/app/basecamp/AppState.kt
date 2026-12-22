@@ -240,8 +240,9 @@ class AppState(
     }
 
     fun setMemoryDir(path: String) {
-        settings = settings.copy(memoryDir = path).also { it.save(dir) }
-        refreshMemory()
+        val folder = MemoryWriter.folderFor(File(path))
+        settings = settings.copy(memoryDir = folder.path).also { it.save(dir) }
+        refreshMemory(if (folder.path == File(path).path) null else "That folder already has files with the same names, so the notes go in a new folder inside it.")
     }
 
     fun setDesktopProject(path: String) {
@@ -364,7 +365,8 @@ class AppState(
 
     val memoryFolder: File get() = File(settings.memoryDir)
 
-    fun refreshMemory() {
+    /** Rewrites the notes folder; [note] is shown afterwards instead of the usual message. */
+    fun refreshMemory(note: String? = null) {
         val snap = snapshot
         val day = today
         val h = history
@@ -376,7 +378,7 @@ class AppState(
             memoryMessage = try {
                 val a = Analyzer.analyze(snap, day)
                 MemoryWriter.write(target, snap, a, h, r, p, last)
-                "Notes folder updated"
+                note ?: "Notes folder updated"
             } catch (e: Exception) {
                 "Could not write the notes folder: ${e.message ?: e.javaClass.simpleName}"
             }

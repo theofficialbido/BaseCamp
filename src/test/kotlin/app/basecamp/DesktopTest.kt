@@ -159,6 +159,27 @@ class DesktopTest {
     }
 
     @Test
+    fun choosingAFolderWithItsOwnFilesNeverOverwritesThem() {
+        val project = tmp.newFolder("project")
+        val own = java.io.File(project, "CLAUDE.md").apply { writeText("# My project rules") }
+        val dir = DataDir(tmp.newFolder("data"))
+        File_settings(dir, tmp.newFolder("memory").path)
+        val app = AppState(dir, autoPollBudget = false, budgetDataDir = tmp.newFolder("budget").toPath())
+        try {
+            app.setMemoryDir(project.path)
+            app.flush()
+            assertEquals("# My project rules", own.readText())
+            val notes = java.io.File(project, "BaseCamp Notes")
+            assertEquals(notes.path, app.settings.memoryDir)
+            assertTrue(java.io.File(notes, "CLAUDE.md").exists())
+            // A folder BaseCamp wrote before is used as it is.
+            assertEquals(notes, MemoryWriter.folderFor(notes))
+        } finally {
+            app.shutdown()
+        }
+    }
+
+    @Test
     fun aHugeWriteUpNumberInThePlanDoesNotBreakSyncs() {
         val dir = DataDir(tmp.newFolder("data"))
         File_settings(dir, tmp.newFolder("memory").path)
