@@ -35,9 +35,10 @@ import androidx.compose.ui.unit.sp
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import javax.swing.JFileChooser
 
-private val WhenFmt = DateTimeFormatter.ofPattern("d MMM, HH:mm")
+private val WhenFmt = DateTimeFormatter.ofPattern("d MMM, HH:mm", Locale.ENGLISH)
 
 private fun whenText(millis: Long): String = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).format(WhenFmt)
 

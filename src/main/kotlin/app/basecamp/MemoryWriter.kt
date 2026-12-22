@@ -8,6 +8,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
  * Writes the optional "progress notes folder": plain Markdown, JSON and CSV that Claude (Claude Code, Claude Desktop or any other
@@ -15,7 +16,7 @@ import java.time.format.DateTimeFormatter
  * can be deleted and rebuilt at any time.
  */
 object MemoryWriter {
-    private val dayFmt = DateTimeFormatter.ofPattern("EEE d MMM yyyy")
+    private val dayFmt = DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.ENGLISH)
 
     private fun d(epochDay: Long?): String = epochDay?.let { LocalDate.ofEpochDay(it).format(dayFmt) } ?: "-"
     private fun iso(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).toString()
@@ -94,7 +95,7 @@ object MemoryWriter {
         lastSync?.let {
             appendLine(
                 "- Last sync from phone: " + Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault())
-                    .format(DateTimeFormatter.ofPattern("d MMM yyyy HH:mm"))
+                    .format(DateTimeFormatter.ofPattern("d MMM yyyy HH:mm", Locale.ENGLISH))
             )
         }
         if (a.plannedMinutes > 0) {

@@ -25,9 +25,10 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
-private val DayFmt = DateTimeFormatter.ofPattern("EEE d MMM yyyy")
-private val ShortFmt = DateTimeFormatter.ofPattern("d MMM")
+private val DayFmt = DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.ENGLISH)
+private val ShortFmt = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
 
 fun fmtDay(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).format(DayFmt)
 fun fmtShort(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).format(ShortFmt)
