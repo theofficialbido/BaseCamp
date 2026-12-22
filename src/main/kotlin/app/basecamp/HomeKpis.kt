@@ -1,6 +1,5 @@
 package app.basecamp
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -30,7 +29,8 @@ fun HomeKpis(app: AppState, nav: Nav) {
     val due = app.snapshot?.tasks.orEmpty().filter { !it.isMilestone && it.dueDay == app.today }
     val done = due.count { it.done }
     val w = a.thisWeek
-    fun tile(m: Modifier, go: () -> Unit) = m.clip(RoundedCornerShape(16.dp)).clickable { go() }
+    @Composable
+    fun tile(m: Modifier, go: () -> Unit) = m.clip(RoundedCornerShape(16.dp)).hoverClick(onClick = go)
     TileRow {
         StatTile(
             "Tasks today", if (app.snapshot == null) "-" else done.toString() + " / " + due.size,

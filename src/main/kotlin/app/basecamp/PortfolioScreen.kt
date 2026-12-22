@@ -1,7 +1,6 @@
 package app.basecamp
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -10,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
@@ -128,7 +129,7 @@ fun PortfolioScreen(app: AppState) {
 @Composable
 private fun ItemCard(item: PortfolioItem, onEdit: () -> Unit) {
     val uri = LocalUriHandler.current
-    Panel(Modifier.fillMaxWidth().clickableCard(onEdit)) {
+    Panel(Modifier.fillMaxWidth().clip(RoundedCornerShape(Corners.card)).hoverClick(onClick = onEdit)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(item.title, fontWeight = FontWeight.SemiBold)
@@ -146,9 +147,6 @@ private fun ItemCard(item: PortfolioItem, onEdit: () -> Unit) {
         }
     }
 }
-
-private fun Modifier.clickableCard(onClick: () -> Unit): Modifier =
-    this.then(Modifier.clickable(onClick = onClick))
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

@@ -1,7 +1,6 @@
 package app.basecamp
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
@@ -27,8 +26,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -92,7 +94,7 @@ private fun ProjectCard(
     badge: @Composable () -> Unit, content: @Composable ColumnScope.() -> Unit,
 ) {
     Card(
-        onClick = onClick, modifier = modifier,
+        onClick = onClick, modifier = modifier.pointerHoverIcon(PointerIcon.Hand),
         shape = RoundedCornerShape(Corners.card),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
@@ -253,7 +255,7 @@ private fun AttentionPanel(app: AppState, nav: Nav) {
         }
         items.forEach {
             Row(
-                Modifier.fillMaxWidth().clickable { nav.go(it.page, it.tab) }.padding(vertical = 8.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(Corners.chip)).hoverClick { nav.go(it.page, it.tab) }.padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.size(10.dp).background(it.tone, CircleShape))

@@ -1,6 +1,5 @@
 package app.basecamp
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -9,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -136,7 +137,7 @@ fun ReviewScreen(app: AppState) {
                 if (app.reviews.isEmpty()) Subtle("Your saved reviews will appear here.")
                 app.reviews.forEach { r ->
                     val ws = LocalDate.parse(r.weekStart).toEpochDay()
-                    Panel(Modifier.fillMaxWidth().clickable { app.reviewWeek = ws }) {
+                    Panel(Modifier.fillMaxWidth().clip(RoundedCornerShape(Corners.card)).hoverClick { app.reviewWeek = ws }) {
                         Text("Week of ${fmtShort(ws)}", fontWeight = FontWeight.SemiBold)
                         Subtle("${String.format(java.util.Locale.US, "%.1f", r.hoursDone)} h  ·  energy ${r.energy}/5")
                         if (r.learned.isNotBlank()) {
