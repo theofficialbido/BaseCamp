@@ -1,6 +1,8 @@
 package app.basecamp
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.TooltipArea
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
@@ -39,6 +41,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -48,11 +52,27 @@ val LocalCompact = compositionLocalOf { false }
 
 private val ShortcutFor = mapOf(Page.HOME to "Ctrl+1", Page.TASKS to "Ctrl+2", Page.BUDGET to "Ctrl+3", Page.SETTINGS to "Ctrl+4")
 
+/** Names what the narrow sidebar shows only as an icon or a dot, on hover. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun CompactTip(text: String, compact: Boolean, content: @Composable () -> Unit) {
+    if (!compact) return content()
+    TooltipArea(
+        tooltip = {
+            Text(
+                text, color = MaterialTheme.colorScheme.inverseOnSurface, fontSize = 12.sp,
+                modifier = Modifier.background(MaterialTheme.colorScheme.inverseSurface, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
+            )
+        },
+        content = content,
+    )
+}
+
 @Composable
 private fun NavRow(
     label: String, icon: ImageVector?, selected: Boolean, accent: Color, compact: Boolean,
     onClick: () -> Unit, modifier: Modifier = Modifier, hint: String? = null, indent: Boolean = false,
-) {
+) = CompactTip(label, compact) {
     val shape = RoundedCornerShape(12.dp)
     val source = remember { MutableInteractionSource() }
     val hovered by source.collectIsHoveredAsState()
@@ -137,12 +157,15 @@ private fun SourceStatus(app: AppState, compact: Boolean) {
     )
     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
         rows.forEach { (name, f, detail) ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = if (compact) Arrangement.Center else Arrangement.Start,
-                modifier = Modifier.fillMaxWidth()) {
-                Box(Modifier.size(9.dp).background(f.color(), CircleShape))
-                if (!compact) {
-                    Text(name, fontSize = 12.sp, modifier = Modifier.padding(start = 8.dp).weight(1f))
-                    Subtle(f.word + (detail?.let { ", $it" } ?: ""), size = 11)
+            val state = f.word + (detail?.let { ", $it" } ?: "")
+            CompactTip("$name: $state", compact) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = if (compact) Arrangement.Center else Arrangement.Start,
+                    modifier = Modifier.fillMaxWidth().then(if (compact) Modifier.semantics { contentDescription = "$name: $state" } else Modifier)) {
+                    Box(Modifier.size(9.dp).background(f.color(), CircleShape))
+                    if (!compact) {
+                        Text(name, fontSize = 12.sp, modifier = Modifier.padding(start = 8.dp).weight(1f))
+                        Subtle(state, size = 11)
+                    }
                 }
             }
         }
