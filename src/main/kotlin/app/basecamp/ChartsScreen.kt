@@ -69,7 +69,7 @@ fun ChartsSection(app: AppState) {
         .groupingBy { LocalDate.ofEpochDay(it.completedDay!!) }.eachCount()
     Panel(Modifier.fillMaxWidth()) {
         SectionTitle("Tasks completed per day")
-        CalendarHeatmap(perDay, LocalDate.ofEpochDay(a.today), unit = "tasks done")
+        CalendarHeatmap(perDay, LocalDate.ofEpochDay(a.today))
     }
     val byKind = tasks.filter { it.done && !it.isMilestone }
         .groupBy { it.kind?.lowercase()?.replaceFirstChar { c -> c.uppercase() } ?: "Other" }

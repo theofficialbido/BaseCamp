@@ -104,7 +104,7 @@ fun DashboardScreen(app: AppState, onOpenSettings: () -> Unit) {
 
             if (last != null && app.nowMillis - last > 24L * 60 * 60 * 1000) {
                 Panel(Modifier.fillMaxWidth()) {
-                    Text("Phone data is ${ago(last, app.nowMillis)}", fontWeight = FontWeight.SemiBold, color = textTone(Warn))
+                    Text("Phone last synced ${ago(last, app.nowMillis)}", fontWeight = FontWeight.SemiBold, color = textTone(Warn))
                     Subtle("Progress below may be out of date. Open the phone app on the same Wi-Fi to refresh.")
                 }
             }

@@ -139,7 +139,7 @@ private fun ProjectGroup(
     val open = nav.page == page
     NavRow(
         page.label, page.icon, open && (compact || false), accent, compact, { nav.go(page) },
-        hint = null,
+        hint = ShortcutFor[page],
     )
     if (open && !compact) {
         tabs.forEachIndexed { i, label ->

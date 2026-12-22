@@ -374,7 +374,7 @@ fun HBarList(rows: List<HBarRow>, emptyText: String = "Nothing to show yet.") {
 /** A week-by-weekday grid like a contribution graph. Darker means more done that day. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun CalendarHeatmap(counts: Map<LocalDate, Int>, today: LocalDate, weeks: Int = 14, unit: String = "done") {
+fun CalendarHeatmap(counts: Map<LocalDate, Int>, today: LocalDate, weeks: Int = 14, unit: String = "task") {
     if (counts.values.sum() == 0) {
         ChartEmpty("Completed tasks will fill this in as you finish them.")
         return
@@ -408,7 +408,7 @@ fun CalendarHeatmap(counts: Map<LocalDate, Int>, today: LocalDate, weeks: Int = 
         }
         val h = hovered
         Subtle(
-            if (h == null) "Hover a square to see that day." else fmtDay(h.toEpochDay()) + ": " + (counts[h] ?: 0) + " " + unit,
+            if (h == null) "Hover a square to see that day." else fmtDay(h.toEpochDay()) + ": " + plural(counts[h] ?: 0, unit) + " done",
             modifier = Modifier.padding(top = 10.dp), size = 12,
         )
     }
