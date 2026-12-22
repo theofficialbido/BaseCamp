@@ -121,7 +121,6 @@ fun ReviewScreen(app: AppState) {
                                     savedAt = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")),
                                 )
                             )
-                            if (saved) app.reviewDrafts.remove(weekStart)
                             savedNote = if (saved) "Saved. It is now part of the notes folder." else "Not saved."
                         }, enabled = ReviewDraft.parseHours(hours) != null) { Text(if (existing == null) "Save review" else "Update review") }
                         if (ReviewDraft.parseHours(hours) == null) Subtle("Enter the hours as a number, like 12.5.", Modifier.padding(start = 14.dp))

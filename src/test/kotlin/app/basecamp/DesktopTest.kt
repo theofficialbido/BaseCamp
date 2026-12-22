@@ -200,6 +200,25 @@ class DesktopTest {
     }
 
     @Test
+    fun unsavedReviewTextSurvivesARestartUntilItIsSaved() {
+        val dir = DataDir(tmp.newFolder("data"))
+        File_settings(dir, tmp.newFolder("memory").path)
+        val budget = tmp.newFolder("budget").toPath()
+        val week = LocalDate.of(2026, 10, 17).toEpochDay()
+        val draft = ReviewDraft("4.5", 2, "ok", "", "pipes", "", "more")
+        AppState(dir, autoPollBudget = false, budgetDataDir = budget).apply { reviewDrafts[week] = draft }.shutdown()
+        val again = AppState(dir, autoPollBudget = false, budgetDataDir = budget)
+        try {
+            assertEquals(draft, again.reviewDrafts[week])
+            assertTrue(again.saveReview(WeeklyReview("2026-10-17", 1, 4.5, 2, "ok", "", "pipes", "", "more", "now")))
+            assertTrue(again.reviewDrafts.isEmpty())
+            assertFalse(dir.reviewDraftsFile.exists())
+        } finally {
+            again.shutdown()
+        }
+    }
+
+    @Test
     fun aHugeWriteUpNumberInThePlanDoesNotBreakSyncs() {
         val dir = DataDir(tmp.newFolder("data"))
         File_settings(dir, tmp.newFolder("memory").path)

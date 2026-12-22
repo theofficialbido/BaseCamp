@@ -81,6 +81,8 @@ class DataDir(val root: File) {
     /** Where the ToDo project's publishUpdate task puts app.apk and version.json. */
     val todoUpdateDir = File(root, "update" + File.separator + "todo")
     val reviewsDir = File(root, "reviews")
+    /** Review text typed but not saved yet, kept when the app closes. */
+    val reviewDraftsFile = File(root, "review_drafts.json")
 
     companion object {
         fun default(): DataDir {
@@ -288,6 +290,33 @@ object ReviewStore {
                 )
             }.getOrNull()
         }.sortedByDescending { it.weekStart }
+    }
+
+    fun loadDrafts(dir: DataDir): Map<Long, ReviewDraft> = runCatching {
+        val o = JSONObject(dir.reviewDraftsFile.readText())
+        o.keys().asSequence().associate { week ->
+            val d = o.getJSONObject(week)
+            week.toLong() to ReviewDraft(
+                hours = d.optString("hours"), energy = d.optInt("energy", 3).coerceIn(1, 5), wentWell = d.optString("wentWell"),
+                blockers = d.optString("blockers"), learned = d.optString("learned"), links = d.optString("links"), nextFocus = d.optString("nextFocus"),
+            )
+        }
+    }.getOrDefault(emptyMap())
+
+    fun saveDrafts(dir: DataDir, drafts: Map<Long, ReviewDraft>) {
+        if (drafts.isEmpty()) {
+            dir.reviewDraftsFile.delete()
+            return
+        }
+        val o = JSONObject()
+        drafts.forEach { (week, d) ->
+            o.put(
+                week.toString(),
+                JSONObject().put("hours", d.hours).put("energy", d.energy).put("wentWell", d.wentWell).put("blockers", d.blockers)
+                    .put("learned", d.learned).put("links", d.links).put("nextFocus", d.nextFocus),
+            )
+        }
+        writeAtomic(dir.reviewDraftsFile, o.toString(2))
     }
 
     fun save(dir: DataDir, r: WeeklyReview) {

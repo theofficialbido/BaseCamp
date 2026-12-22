@@ -47,7 +47,7 @@ class AppState(
         private set
     var reviews by mutableStateOf<List<WeeklyReview>>(emptyList())
         private set
-    /** Unsaved weekly-review text per week, so leaving the Review tab does not lose it; cleared on save. */
+    /** Unsaved weekly-review text per week, so leaving the Review tab or closing the app does not lose it; cleared on save. */
     val reviewDrafts = mutableStateMapOf<Long, ReviewDraft>()
     /** The week picked on the Review tab, or null for the current one. */
     var reviewWeek by mutableStateOf<Long?>(null)
@@ -126,6 +126,7 @@ class AppState(
         }
         history = HistoryStore.load(dir)
         reviews = ReviewStore.load(dir)
+        reviewDrafts.putAll(ReviewStore.loadDrafts(dir))
         portfolio = PortfolioStore.load(dir)
         // The first read (about half a second on a cold start, mostly loading Jackson) runs on the poller thread so the
         // window is not held up; until it lands budgetFetch is null and the Budget pages show that they are waiting.
@@ -165,6 +166,7 @@ class AppState(
     }
 
     fun shutdown() {
+        runCatching { ReviewStore.saveDrafts(dir, reviewDrafts) }
         server?.stop()
         budgetService.stopBackups()
         budgetPoller.shutdownNow()
@@ -328,6 +330,8 @@ class AppState(
     fun saveReview(r: WeeklyReview): Boolean {
         if (!saving("review") { ReviewStore.save(dir, r) }) return false
         reviews = ReviewStore.load(dir)
+        reviewDrafts.remove(LocalDate.parse(r.weekStart).toEpochDay())
+        runCatching { ReviewStore.saveDrafts(dir, reviewDrafts) }
         refreshMemory()
         return true
     }
