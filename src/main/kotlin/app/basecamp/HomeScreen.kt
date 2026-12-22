@@ -199,9 +199,9 @@ private fun BudgetCard(app: AppState, nav: Nav, modifier: Modifier) {
         CardProgress(if (s.planned > 0) (s.spent / s.planned).toFloat() else 0f, statusColor(s.status))
         Subtle("Spent " + money(s.spent) + " of " + money(s.planned) + " planned", size = 13)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            MiniStat("Safe per day", moneyWhole(s.safePerDay, down = true), Modifier.weight(1f))
+            MiniStat("Safe per day" + atLastSync(b), moneyWhole(s.safePerDay, down = true), Modifier.weight(1f))
             MiniStat("Income", money(s.received), Modifier.weight(1f))
-            MiniStat("Days left", s.daysLeft.toString(), Modifier.weight(1f))
+            MiniStat("Days left" + atLastSync(b), s.daysLeft.toString(), Modifier.weight(1f))
         }
         val risk = s.atRisk.firstOrNull()
         when {
