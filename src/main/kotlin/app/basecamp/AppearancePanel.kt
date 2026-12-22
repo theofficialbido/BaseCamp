@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -73,7 +74,7 @@ fun AppearancePanel(app: AppState) {
                 ThemeMode.values().forEach { m ->
                     FilterChip(
                         selected = s.theme == m, onClick = { app.setTheme(m) }, label = { Text(m.label) },
-                        enabled = !dim, modifier = Modifier.pointerHoverIcon(PointerIcon.Hand),
+                        enabled = !dim, modifier = if (dim) Modifier else Modifier.pointerHoverIcon(PointerIcon.Hand),
                     )
                 }
             }
@@ -91,7 +92,7 @@ fun AppearancePanel(app: AppState) {
                 Themes.SWATCHES.forEach { c ->
                     val picked = s.themePreset == Themes.CUSTOM && (s.themeAccent or (0xFF shl 24)) == c
                     Box(
-                        Modifier.size(32.dp).clip(CircleShape).background(Color(c))
+                        Modifier.alpha(if (dim) DisabledAlpha else 1f).size(32.dp).clip(CircleShape).background(Color(c))
                             .border(if (picked) 3.dp else 0.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
                             .hoverClick(enabled = !dim, label = "Custom accent " + Themes.hex(c)) { app.setThemeAccent(c) },
                         contentAlignment = Alignment.Center,
@@ -104,6 +105,9 @@ fun AppearancePanel(app: AppState) {
     }
 }
 
+/** Material's strength for content that cannot be used. */
+private const val DisabledAlpha = 0.38f
+
 private fun phoneThemeName(preset: String?): String =
     preset?.let { Themes.preset(it)?.name } ?: if (preset == Themes.CUSTOM) "custom" else "own"
 
@@ -112,7 +116,7 @@ private fun phoneThemeName(preset: String?): String =
 private fun ThemeSwatch(t: ThemeSpec, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(Corners.tile)
     Column(
-        Modifier.width(120.dp).clip(shape)
+        Modifier.alpha(if (enabled) 1f else DisabledAlpha).width(120.dp).clip(shape)
             .border(if (selected) 2.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, shape)
             .hoverClick(enabled = enabled, label = "Use the ${t.name} theme", onClick = onClick),
     ) {
