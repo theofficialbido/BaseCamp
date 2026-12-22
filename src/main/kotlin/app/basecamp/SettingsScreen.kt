@@ -9,12 +9,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +41,22 @@ fun SettingsScreen(app: AppState) {
     val addresses = remember(app.serverRunning) { SyncServer.localAddresses() }
     var portText by remember(app.settings.port) { mutableStateOf(app.settings.port.toString()) }
     var copied by remember { mutableStateOf<String?>(null) }
+    var confirmNewCode by remember { mutableStateOf(false) }
+
+    if (confirmNewCode) {
+        AlertDialog(
+            onDismissRequest = { confirmNewCode = false },
+            title = { Text("Create a new pairing code?") },
+            text = { Text("The current code stops working at once. Neither phone app syncs again until you enter the new code in it.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmNewCode = false
+                    copied = if (app.regenerateToken()) "New code created. Enter it in both phone apps." else null
+                }) { Text("Create new code") }
+            },
+            dismissButton = { TextButton(onClick = { confirmNewCode = false }) { Text("Cancel") } },
+        )
+    }
 
     ScreenColumn {
         BrandHeader("Settings", "Phone connection, phone app updates, budget sync, the notes folder for AI assistants and appearance.")
@@ -69,7 +87,7 @@ fun SettingsScreen(app: AppState) {
                 }
                 Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedButton(onClick = { clipboard.setText(AnnotatedString(AppSettings.display(app.settings.token))); copied = "Code copied" }) { Text("Copy code") }
-                    OutlinedButton(onClick = { app.regenerateToken(); copied = "New code created. Enter it on the phone." }) { Text("New code") }
+                    OutlinedButton(onClick = { confirmNewCode = true }) { Text("New code") }
                     copied?.let { Subtle(it) }
                 }
                 Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
