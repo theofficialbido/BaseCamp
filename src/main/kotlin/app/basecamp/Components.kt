@@ -99,8 +99,8 @@ fun StatTile(label: String, value: String, modifier: Modifier = Modifier, hint: 
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)).padding(16.dp),
     ) {
         Subtle(label, size = 12)
-        Text(
-            value, fontSize = 24.sp, fontWeight = FontWeight.Bold,
+        FitText(
+            value, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold), minFontSize = 14.sp,
             color = tone ?: MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = 4.dp),
         )
         if (hint != null) Subtle(hint, modifier = Modifier.padding(top = 2.dp), size = 12)
