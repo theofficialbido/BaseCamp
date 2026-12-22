@@ -82,7 +82,7 @@ internal fun BudgetHistory(app: AppState, nav: Nav) {
     val rows = current.filter { it.actual > 0 || (previous.firstOrNull { p -> p.name == it.name }?.actual ?: 0.0) > 0 }.sortedByDescending { it.actual }
 
     ScreenColumn {
-        Column(Modifier.verticalScroll(rememberScrollState())) {
+        Column(Modifier.verticalScroll(ui.historyScroll)) {
             BrandHeader("History and trends", monthLabel(selected), actions = { BudgetHeaderActions(app) }) {
                 Text("Spent in ${fullMonth(selected)}", color = OnBannerMuted, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = Spacing.sm))
                 Row(verticalAlignment = Alignment.Bottom) {

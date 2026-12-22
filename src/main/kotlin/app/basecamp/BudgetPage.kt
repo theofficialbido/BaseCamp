@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -61,6 +61,8 @@ class BudgetUiState {
     var kind by mutableStateOf<EntryKind?>(null)
     var account by mutableStateOf<String?>(null)
     val entriesList = LazyListState()
+    val overviewScroll = ScrollState(0)
+    val historyScroll = ScrollState(0)
     private var historyPick by mutableStateOf<YearMonth?>(null)
     private var historyBase by mutableStateOf<YearMonth?>(null)
 
@@ -166,7 +168,7 @@ internal fun TwoColumns(
 private fun BudgetOverview(app: AppState, nav: Nav) {
     val v = app.budgetView ?: return NoBudget(app, nav, "Budget")
     ScreenColumn {
-        Column(Modifier.verticalScroll(rememberScrollState())) {
+        Column(Modifier.verticalScroll(nav.budgetUi.overviewScroll)) {
             BalanceBanner(app, v)
             Column(
                 Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.lg),
