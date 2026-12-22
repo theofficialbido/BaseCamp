@@ -25,6 +25,38 @@ fun writeAtomic(file: File, text: String) {
     }
 }
 
+/** Unreadable files that could not even be copied yet; they must not be written over until they have been. */
+private val uncopied = java.util.Collections.synchronizedSet(HashSet<File>())
+
+/** Keeps a copy of [file] as name.bad-time (once per content), because the next save would lose what could not be read. */
+private fun keepCopy(file: File) {
+    uncopied += file
+    val bytes = file.readBytes()
+    val prefix = file.name + ".bad-"
+    val kept = file.absoluteFile.parentFile.listFiles { f -> f.isFile && f.name.startsWith(prefix) }.orEmpty()
+    if (kept.none { it.length() == bytes.size.toLong() && it.readBytes().contentEquals(bytes) }) {
+        val stamp = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS"))
+        File(file.absoluteFile.parentFile, prefix + stamp).writeBytes(bytes)
+    }
+    uncopied -= file
+}
+
+/** The JSON list in [file], or null when there is none. One that exists but cannot be read is tried again, then copied. */
+private fun readList(file: File): JSONArray? {
+    fun read() = runCatching { JSONArray(file.readText()) }.getOrNull()
+    if (!file.exists()) return null
+    read()?.let { return it }
+    // Maybe locked for a moment (antivirus, backup).
+    runCatching { Thread.sleep(200) }
+    return read() ?: null.also { runCatching { keepCopy(file) } }
+}
+
+/** [writeAtomic] for a file [readList] reads: refuses to replace one that could be neither read nor copied. */
+private fun writeList(file: File, arr: JSONArray) {
+    if (file in uncopied && file.exists()) keepCopy(file)
+    writeAtomic(file, arr.toString(2))
+}
+
 /** Everything the app keeps for itself lives under one folder (default %LOCALAPPDATA%\BaseCamp). */
 class DataDir(val root: File) {
     init { root.mkdirs() }
@@ -183,8 +215,8 @@ data class DaySummary(
 
 object HistoryStore {
     fun load(dir: DataDir): List<DaySummary> {
-        val arr = runCatching { JSONArray(dir.historyFile.readText()) }.getOrNull() ?: return emptyList()
-        return (0 until arr.length()).mapNotNull {
+        val arr = readList(dir.historyFile) ?: return emptyList()
+        val rows = (0 until arr.length()).mapNotNull {
             runCatching {
                 val o = arr.getJSONObject(it)
                 DaySummary(
@@ -192,7 +224,9 @@ object HistoryStore {
                     o.getInt("minutesDone"), o.getInt("minutesPlanned"), o.getInt("overdueMinutes"),
                 )
             }.getOrNull()
-        }.sortedBy { it.date }
+        }
+        if (rows.size < arr.length()) runCatching { keepCopy(dir.historyFile) }
+        return rows.sortedBy { it.date }
     }
 
     fun upsert(dir: DataDir, entry: DaySummary): List<DaySummary> {
@@ -206,7 +240,7 @@ object HistoryStore {
                     .put("overdueMinutes", it.overdueMinutes)
             )
         }
-        writeAtomic(dir.historyFile, arr.toString(2))
+        writeList(dir.historyFile, arr)
         return sorted
     }
 }
@@ -273,8 +307,8 @@ data class PortfolioItem(
 
 object PortfolioStore {
     fun load(dir: DataDir): List<PortfolioItem> {
-        val arr = runCatching { JSONArray(dir.portfolioFile.readText()) }.getOrNull() ?: return emptyList()
-        return (0 until arr.length()).mapNotNull {
+        val arr = readList(dir.portfolioFile) ?: return emptyList()
+        val items = (0 until arr.length()).mapNotNull {
             runCatching {
                 val o = arr.getJSONObject(it)
                 PortfolioItem(
@@ -285,6 +319,8 @@ object PortfolioStore {
                 )
             }.getOrNull()
         }
+        if (items.size < arr.length()) runCatching { keepCopy(dir.portfolioFile) }
+        return items
     }
 
     fun save(dir: DataDir, items: List<PortfolioItem>) {
@@ -295,6 +331,6 @@ object PortfolioStore {
                     .put("status", it.status.name).put("url", it.url).put("date", it.date).put("notes", it.notes)
             )
         }
-        writeAtomic(dir.portfolioFile, arr.toString(2))
+        writeList(dir.portfolioFile, arr)
     }
 }
