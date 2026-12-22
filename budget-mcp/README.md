@@ -40,7 +40,7 @@ Open the Claude Desktop config file `%APPDATA%\Claude\claude_desktop_config.json
   "mcpServers": {
     "budget": {
       "command": "node",
-      "args": ["C:\path\to\BaseCamp\budget-mcp\server.js"]
+      "args": ["C:\\path\\to\\BaseCamp\\budget-mcp\\server.js"]
     }
   }
 }
