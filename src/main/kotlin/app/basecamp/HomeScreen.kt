@@ -33,7 +33,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.basecamp.budget.PhoneSummary
-import app.basecamp.budget.money
 import app.basecamp.budget.moneyWhole
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -206,16 +205,16 @@ private fun BudgetCard(app: AppState, nav: Nav, modifier: Modifier) {
         Column {
             Subtle("Left to spend in " + monthLabel(b.month) + " · from your accounts", size = 12)
             Text(
-                left?.let { money(it) } ?: "-", fontSize = 22.sp, fontWeight = FontWeight.Bold,
+                left?.let { egp(it) + " EGP" } ?: "-", fontSize = 22.sp, fontWeight = FontWeight.Bold,
                 color = if (left != null && left < 0) negativeColor() else MaterialTheme.colorScheme.onSurface,
             )
         }
         if (s == null) return@ProjectCard
         CardProgress(if (s.planned > 0) (s.spent / s.planned).toFloat() else 0f, statusColor(s.status))
-        Subtle("Spent " + money(s.spent) + " of " + money(s.planned) + " planned", size = 13)
+        Subtle("Spent " + egp(s.spent) + " of " + egp(s.planned) + " EGP planned", size = 13)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             MiniStat("Safe per day" + atLastSync(b), moneyWhole(s.safePerDay, down = true), Modifier.weight(1f))
-            MiniStat("Income", money(s.received), Modifier.weight(1f))
+            MiniStat("Income", egp(s.received) + " EGP", Modifier.weight(1f))
             MiniStat("Days left" + atLastSync(b), s.daysLeft.toString(), Modifier.weight(1f))
         }
         paceNote(s)?.let { (text, warn) ->

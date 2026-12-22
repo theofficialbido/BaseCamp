@@ -7,7 +7,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import app.basecamp.budget.BudgetView
-import app.basecamp.budget.money
 import app.basecamp.budget.moneyWhole
 import java.time.LocalDate
 
@@ -51,13 +50,13 @@ fun HomeKpis(app: AppState, nav: Nav) {
             tone = if (a.overdueTasks.isEmpty()) null else a.status.color(),
         )
         StatTile(
-            "Left to spend", b?.leftToSpend?.let { money(it) } ?: "-",
+            "Left to spend", b?.leftToSpend?.let { egp(it) + " EGP" } ?: "-",
             tile(Modifier.weight(1f)) { nav.go(Page.BUDGET, 0) },
             hint = s?.let { "From your accounts · " + plural(it.daysLeft, "day") + " left" + atLastSync(b) } ?: "No budget data",
             tone = if ((b?.leftToSpend ?: 0.0) < 0) Bad else null,
         )
         StatTile(
-            spentTodayLabel(b), s?.let { money(it.spentToday) } ?: "-",
+            spentTodayLabel(b), s?.let { egp(it.spentToday) + " EGP" } ?: "-",
             tile(Modifier.weight(1f)) { nav.go(Page.BUDGET, 2) },
             hint = s?.let { "Safe per day: " + moneyWhole(it.safePerDay, down = true) + atLastSync(b) } ?: "No budget data",
         )

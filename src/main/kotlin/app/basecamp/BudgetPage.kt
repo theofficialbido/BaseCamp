@@ -297,7 +297,7 @@ private fun PaceCard(s: PhoneSummary) {
                     Text(
                         buildAnnotatedString {
                             append("About ")
-                            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(egp(s.safePerDay)) }
+                            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(egp(Math.floor(s.safePerDay))) }
                             append(" EGP a day")
                         },
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Normal),
