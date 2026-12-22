@@ -199,6 +199,27 @@ class GithubUpdater(
     var working by mutableStateOf<String?>(null); private set
     var progress by mutableStateOf<Float?>(null); private set
     var failed by mutableStateOf(false); private set
+    /** Why the last install did not work, in this run or the one before it; the banner shows it until a retry or Dismiss. */
+    var installError by mutableStateOf<String?>(null); private set
+
+    /** Names the version being installed while the helper works. Still here on the old version at the next start: it failed. */
+    private val pendingFile = File(updateDir, "pending-update.txt")
+
+    init {
+        runCatching {
+            if (pendingFile.isFile) {
+                val wanted = pendingFile.readText().trim()
+                pendingFile.delete()
+                if (Versions.isNewer(wanted, currentVersion)) {
+                    installError = "The update to $wanted did not finish, so you still have $currentVersion. Details are in install.log in BaseCamp's data folder."
+                    status = installError!!
+                    failed = true
+                }
+            }
+        }
+    }
+
+    fun dismissInstallError() { installError = null }
 
     private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "basecamp-github-update").apply { isDaemon = true } }
 
@@ -242,6 +263,7 @@ class GithubUpdater(
         working = "Downloading BaseCamp ${r.version}"
         progress = 0f
         failed = false
+        installError = null
         worker.execute {
             try {
                 val zip = download(asset)
@@ -254,16 +276,19 @@ class GithubUpdater(
                 zip.delete()
                 val pkg = GithubRules.findPackageRoot(staging) ?: error("The download does not contain BaseCamp.exe and its app folder, so it was not installed.")
                 working = "Restarting with the new version"
+                pendingFile.writeText(r.version)
                 launchHelper(pkg, dir)
                 status = "Restarting."
                 Thread.sleep(800)
                 quit()
             } catch (e: Exception) {
                 runCatching { File(updateDir, "staging").deleteRecursively() }
+                pendingFile.delete()
                 working = null
                 progress = null
                 failed = true
                 status = "Update failed: " + (e.message ?: e.javaClass.simpleName)
+                installError = status
             }
         }
     }

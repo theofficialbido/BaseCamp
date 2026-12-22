@@ -148,6 +148,18 @@ class GithubUpdateTest {
         assertEquals("old", File(tmp, "apps/BaseCamp.old/version.txt").readText())
     }
 
+    @Test fun anUpdateThatNeverFinishedIsReportedOnceAtTheNextStart() {
+        val dir = Files.createTempDirectory("gh-pending").toFile()
+        val pending = File(dir, "pending-update.txt").apply { writeText("1.3") }
+        val old = GithubUpdater("o/r", "1.2", dir, null, fetch = { json })
+        assertTrue(old.installError!!.contains("1.3"))
+        assertTrue(old.failed)
+        assertFalse(pending.exists())
+        assertNull(GithubUpdater("o/r", "1.2", dir, null, fetch = { json }).installError)
+        pending.writeText("1.3")
+        assertNull(GithubUpdater("o/r", "1.3", dir, null, fetch = { json }).installError, "it did install")
+    }
+
     @Test fun checkReportsNewerSameAndFailures() {
         val dir = Files.createTempDirectory("gh-check").toFile()
         val newer = GithubUpdater("o/r", "1.2", dir, null, fetch = { json })
