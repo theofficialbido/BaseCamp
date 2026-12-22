@@ -19,9 +19,14 @@ $exe = Join-Path $Target 'BaseCamp.exe'
 $backup = $Target + '.old'
 $moved = $false
 
+# This helper starts in the app's own current folder, usually the install folder, and Windows does not let a folder be
+# moved while any process is in it. (Set-Location alone does not change the process's folder.)
+Set-Location -LiteralPath $env:TEMP
+[Environment]::CurrentDirectory = $env:TEMP
+
 # Only ever replace a folder named BaseCamp.
 if ((Split-Path $Target -Leaf) -ne 'BaseCamp') { Log "Refusing to update '$Target': the folder must be named BaseCamp."; exit 2 }
-if (-not (Test-Path (Join-Path $Source 'BaseCamp.exe'))) { Log "No BaseCamp.exe in $Source"; if (Test-Path $exe) { Start-Process $exe }; exit 2 }
+if (-not (Test-Path (Join-Path $Source 'BaseCamp.exe'))) { Log "No BaseCamp.exe in $Source"; if (Test-Path $exe) { Start-Process $exe -WorkingDirectory $Target }; exit 2 }
 
 try {
     if ($WaitPid -gt 0) {
@@ -65,4 +70,4 @@ try {
         } catch { Log "Rollback failed: $_" }
     }
 }
-if (Test-Path $exe) { Start-Process $exe }
+if (Test-Path $exe) { Start-Process $exe -WorkingDirectory $Target }

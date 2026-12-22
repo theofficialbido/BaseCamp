@@ -307,6 +307,7 @@ class GithubUpdater(
         ProcessBuilder(
             "powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", script.path,
             "-Source", source.path, "-Target", target.path, "-WaitPid", ProcessHandle.current().pid().toString(),
-        ).redirectErrorStream(true).redirectOutput(File(updateDir, "apply-update-output.log")).start()
+        ).directory(updateDir)   // never the install folder, which the helper has to move
+            .redirectErrorStream(true).redirectOutput(File(updateDir, "apply-update-output.log")).start()
     }
 }

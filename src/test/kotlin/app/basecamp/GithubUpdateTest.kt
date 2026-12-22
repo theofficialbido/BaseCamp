@@ -126,6 +126,28 @@ class GithubUpdateTest {
         assertNull(GithubRules.installDir(null, null))
     }
 
+    /** The real helper on throwaway folders, started from inside the install folder as the app starts it. */
+    @Test fun theHelperReplacesAFolderItWasStartedIn() {
+        val tmp = Files.createTempDirectory("gh-apply").toFile()
+        val harmless = File(System.getenv("SystemRoot") ?: return, "System32/hostname.exe")
+        if (!harmless.isFile) return   // not Windows
+        val target = File(tmp, "apps/BaseCamp").apply { mkdirs() }
+        val source = File(tmp, "staging/BaseCamp").apply { mkdirs() }
+        harmless.copyTo(File(target, "BaseCamp.exe"))
+        harmless.copyTo(File(source, "BaseCamp.exe"))
+        File(target, "version.txt").writeText("old")
+        File(source, "version.txt").writeText("new")
+        val script = File(tmp, "apply-update.ps1")
+        script.writeBytes(javaClass.getResourceAsStream("/apply-update.ps1")!!.use { it.readBytes() })
+        val p = ProcessBuilder(
+            "powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script.path, "-Source", source.path, "-Target", target.path,
+        ).directory(target).redirectErrorStream(true).redirectOutput(File(tmp, "out.log"))
+        p.environment()["LOCALAPPDATA"] = File(tmp, "local").path
+        assertTrue(p.start().waitFor(90, java.util.concurrent.TimeUnit.SECONDS))
+        assertEquals("new", File(target, "version.txt").readText(), File(tmp, "local/BaseCamp/install.log").readText())
+        assertEquals("old", File(tmp, "apps/BaseCamp.old/version.txt").readText())
+    }
+
     @Test fun checkReportsNewerSameAndFailures() {
         val dir = Files.createTempDirectory("gh-check").toFile()
         val newer = GithubUpdater("o/r", "1.2", dir, null, fetch = { json })
