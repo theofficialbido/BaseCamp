@@ -62,7 +62,8 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Msi)
             packageName = "BaseCamp"
-            packageVersion = "1.0.0"
+            // The app's own version; Windows installers want three parts.
+            packageVersion = (appVersionName.split(".") + listOf("0", "0")).take(3).joinToString(".")
             description = "Desktop hub for the BudgetSync and ToDo phone apps"
             // The packaged runtime is trimmed; the sync server needs the JDK's built-in HTTP server module.
             modules("jdk.httpserver", "java.xml", "java.naming", "java.sql", "java.desktop", "java.logging", "jdk.unsupported")
