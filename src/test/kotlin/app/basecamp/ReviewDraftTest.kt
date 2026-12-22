@@ -22,6 +22,13 @@ class ReviewDraftTest {
 }
 
 class ReviewHoursTest {
+    @Test fun savedHoursAreShownExactly() {
+        fun shown(h: Double) = ReviewDraft.initial(WeeklyReview("2026-11-28", 4, h, 5, "", "", "", "", "", "x"), 0).hours
+        assertEquals("12.25", shown(12.25))
+        assertEquals("10", shown(10.0))
+        assertEquals("0", shown(0.0))
+    }
+
     @Test fun commaAndDotBothParse() {
         assertEquals(2.5, ReviewDraft.parseHours("2,5")!!, 0.0)
         assertEquals(2.5, ReviewDraft.parseHours(" 2.5 ")!!, 0.0)

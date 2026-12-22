@@ -178,7 +178,9 @@ data class ReviewDraft(
 
         /** What the form shows when nothing has been typed yet: the saved review, or the plan's done hours. */
         fun initial(existing: WeeklyReview?, doneMinutes: Int) = ReviewDraft(
-            hours = String.format(java.util.Locale.US, "%.1f", existing?.hoursDone ?: (doneMinutes / 60.0)),
+            // A saved figure is shown exactly, or "Update review" would save the rounded one.
+            hours = existing?.let { java.math.BigDecimal.valueOf(it.hoursDone).stripTrailingZeros().toPlainString() }
+                ?: String.format(java.util.Locale.US, "%.1f", doneMinutes / 60.0),
             energy = existing?.energy ?: 3,
             wentWell = existing?.wentWell ?: "", blockers = existing?.blockers ?: "", learned = existing?.learned ?: "",
             links = existing?.links ?: "", nextFocus = existing?.nextFocus ?: "",
