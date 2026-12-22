@@ -23,6 +23,7 @@ if ($Unregister) {
     return
 }
 if ($Register) {
+    $ErrorActionPreference = 'Stop'   # so a failure below ends here instead of reporting success
     $script = $MyInvocation.MyCommand.Path
     $arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$script`" -OutputDir `"$OutputDir`" -Model $Model"
     if ($ClaudePath) { $arguments += " -ClaudePath `"$ClaudePath`"" }
