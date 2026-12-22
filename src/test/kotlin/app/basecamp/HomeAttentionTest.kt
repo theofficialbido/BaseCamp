@@ -13,6 +13,16 @@ class HomeAttentionTest {
         YearMonth.of(2026, 11), LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30), 1000.0, 0.0, 0.0, 3000.0, 0.0, 50.0, 10, null, categories, atRisk,
     )
 
+    @Test fun homeOnlyPromisesToFinishWithinPlanWhenTheForecastSaysSo() {
+        val s = summary(emptyList())
+        assertEquals(null, paceNote(s))   // too early in the month for a forecast
+        assertEquals("On pace to finish within plan." to false, paceNote(s.copy(projectedSpend = 2900.0)))
+        assertEquals("On pace to go over this month's plan" to true, paceNote(s.copy(projectedSpend = 3100.0)))
+        assertEquals("Over this month's plan" to true, paceNote(s.copy(spent = 3050.0, projectedSpend = 3100.0)))
+        assertEquals(null, paceNote(s.copy(planned = 0.0, projectedSpend = 500.0)))
+        assertEquals("Food is on pace to go over plan" to true, paceNote(s.copy(projectedSpend = 2900.0, atRisk = listOf(AtRisk("Food", 2.0, 1.0)))))
+    }
+
     @Test fun unplannedSpendingIsListedAndNoCategoryTwice() {
         val lines = budgetAttention(
             summary(

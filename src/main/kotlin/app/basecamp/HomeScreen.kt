@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.basecamp.budget.PhoneSummary
 import app.basecamp.budget.money
 import app.basecamp.budget.moneyWhole
 import java.time.format.DateTimeFormatter
@@ -175,6 +176,20 @@ private fun TodoCard(app: AppState, nav: Nav, modifier: Modifier) {
     }
 }
 
+/** The line under the budget figures, and whether it is a warning. Null when there is no forecast or no plan to compare it with. */
+internal fun paceNote(s: PhoneSummary): Pair<String, Boolean>? {
+    val projected = s.projectedSpend
+    val risk = s.atRisk.firstOrNull()
+    return when {
+        risk != null -> risk.name + " is on pace to go over plan" to true
+        s.planned <= 0 || projected == null -> null
+        // The phone's at-risk list leaves out categories that are over already, so the total has to be checked too.
+        s.spent > s.planned -> "Over this month's plan" to true
+        projected > s.planned -> "On pace to go over this month's plan" to true
+        else -> "On pace to finish within plan." to false
+    }
+}
+
 @Composable
 private fun BudgetCard(app: AppState, nav: Nav, modifier: Modifier) {
     val b = app.budgetView
@@ -203,10 +218,8 @@ private fun BudgetCard(app: AppState, nav: Nav, modifier: Modifier) {
             MiniStat("Income", money(s.received), Modifier.weight(1f))
             MiniStat("Days left" + atLastSync(b), s.daysLeft.toString(), Modifier.weight(1f))
         }
-        val risk = s.atRisk.firstOrNull()
-        when {
-            risk != null -> Text(risk.name + " is on pace to go over plan", color = watchColor(), fontWeight = FontWeight.Medium, fontSize = 13.sp)
-            s.projectedSpend != null -> Subtle("On pace to finish within plan.", size = 13)
+        paceNote(s)?.let { (text, warn) ->
+            if (warn) Text(text, color = watchColor(), fontWeight = FontWeight.Medium, fontSize = 13.sp) else Subtle(text, size = 13)
         }
         val daily = b.dailySpendThisMonth()
         if (daily.size >= 2 && daily.any { it > 0 }) {
