@@ -61,6 +61,8 @@ try {
         $found = Get-Command claude -ErrorAction SilentlyContinue
         $claude = if ($found) { $found.Source } else { Join-Path $env:USERPROFILE '.local\bin\claude.exe' }
     }
+    # Claude writes UTF-8; without this PowerShell 5.1 reads it in the console's code page and garbles arrows and Arabic.
+    try { [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false } catch { }
     # With 'Stop', PowerShell 5.1 turns any line claude writes to stderr (an update or deprecation notice) into a
     # terminating error and the review would be thrown away; judge the run by its exit code instead.
     $ErrorActionPreference = 'Continue'
