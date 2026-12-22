@@ -20,6 +20,14 @@ class StorageTest {
         assertEquals("[{\"date\":\"2026-10-01\",", kept(dir, dir.historyFile).single().readText())
     }
 
+    @Test fun onlyOneCopyHoldsTheInstanceLock() {
+        val file = File(tmp.newFolder("lock"), "instance.lock")
+        val first = InstanceLock.acquire(file, waitMs = 0)!!
+        assertEquals(null, InstanceLock.acquire(file, waitMs = 0))
+        first.release()
+        InstanceLock.acquire(file, waitMs = 0)!!.release()
+    }
+
     @Test fun portfolioItemsThatCannotBeReadAreKeptInACopy() {
         val dir = DataDir(tmp.newFolder("data"))
         val text = """[{"id":"a","title":"A","kind":"PROJECT","status":"IDEA"},{"id":"b","title":"B","kind":"FROM_THE_FUTURE","status":"IDEA"}]"""
