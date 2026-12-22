@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -137,6 +138,11 @@ private fun Root(app: AppState, nav: Nav) {
                 androidx.compose.foundation.layout.Column(Modifier.weight(1f).fillMaxSize()) {
                     if (nav.page != Page.SETTINGS) {
                         UpdateBanner(app)
+                    }
+                    app.saveError?.let { e ->
+                        Box(Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp)) {
+                            Banner("Not saved", e, Bad) { TextButton(onClick = { app.dismissSaveError() }) { Text("Dismiss") } }
+                        }
                     }
                     Box(Modifier.weight(1f).fillMaxSize()) {
                         when (nav.page) {

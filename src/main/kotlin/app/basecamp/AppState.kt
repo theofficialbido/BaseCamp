@@ -59,6 +59,9 @@ class AppState(
         private set
     var memoryMessage by mutableStateOf<String?>(null)
         private set
+    /** Why the last save did not reach the disk, or null; shown above every page until dismissed or a later save works. */
+    var saveError by mutableStateOf<String?>(null)
+        private set
 
     val analysis: Analysis by derivedStateOf { Analyzer.analyze(snapshot, today) }
 
@@ -107,7 +110,7 @@ class AppState(
     val githubUpdate = GithubUpdater(
         BuildInfo.updateRepo, BuildInfo.version, File(dir.root, "update" + File.separator + "github"),
         GithubRules.installDir(System.getProperty("jpackage.app-path"), ProcessHandle.current().info().command().orElse(null)),
-        onChecked = { t -> settings = settings.copy(lastUpdateCheck = t).also { it.save(dir) } },
+        onChecked = { t -> saveSettings(settings.copy(lastUpdateCheck = t)) },
     )
 
     private val io = Executors.newSingleThreadExecutor { r -> Thread(r, "basecamp-io").apply { isDaemon = true } }
@@ -202,35 +205,48 @@ class AppState(
 
     // ---- settings -------------------------------------------------------------------------------------------
 
-    fun regenerateToken() {
-        settings = settings.copy(token = AppSettings.newToken()).also { it.save(dir) }
+    /** Runs a save a click asked for. An error here would otherwise end up uncaught on the window's thread. */
+    private fun saving(what: String, save: () -> Unit): Boolean = try {
+        save()
+        saveError = null
+        true
+    } catch (e: java.io.IOException) {
+        saveError = "Your $what could not be saved: ${e.message ?: e.javaClass.simpleName}. Check that the disk is not full or the file open in another program, then try again."
+        false
     }
+
+    fun dismissSaveError() { saveError = null }
+
+    /** Saves [next] and only then uses it; false (with [saveError] set) when it could not be saved. */
+    private fun saveSettings(next: AppSettings): Boolean =
+        saving("settings") { next.save(dir) }.also { if (it) settings = next }
+
+    fun regenerateToken(): Boolean = saveSettings(settings.copy(token = AppSettings.newToken()))
 
     fun setPort(port: Int) {
         if (port == settings.port) return
-        settings = settings.copy(port = port).also { it.save(dir) }
-        startServer()
+        if (saveSettings(settings.copy(port = port))) startServer()
     }
 
     fun setTheme(theme: ThemeMode) {
-        settings = settings.copy(theme = theme).also { it.save(dir) }
+        saveSettings(settings.copy(theme = theme))
     }
 
     fun setThemePreset(preset: String) {
-        settings = settings.copy(themePreset = preset).also { it.save(dir) }
+        saveSettings(settings.copy(themePreset = preset))
     }
 
     /** Picks Custom with [accent]. */
     fun setThemeAccent(accent: Int) {
-        settings = settings.copy(themePreset = app.basecamp.theme.Themes.CUSTOM, themeAccent = accent).also { it.save(dir) }
+        saveSettings(settings.copy(themePreset = app.basecamp.theme.Themes.CUSTOM, themeAccent = accent))
     }
 
     fun setFollowPhoneTheme(on: Boolean) {
-        settings = settings.copy(followPhoneTheme = on).also { it.save(dir) }
+        saveSettings(settings.copy(followPhoneTheme = on))
     }
 
     fun setAutoUpdateCheck(on: Boolean) {
-        settings = settings.copy(autoUpdateCheck = on).also { it.save(dir) }
+        saveSettings(settings.copy(autoUpdateCheck = on))
     }
 
     /** "Update and restart": downloads the GitHub release, then closes the app so the helper can swap the files and restart it. */
@@ -241,13 +257,12 @@ class AppState(
 
     fun setMemoryDir(path: String) {
         val folder = MemoryWriter.folderFor(File(path))
-        settings = settings.copy(memoryDir = folder.path).also { it.save(dir) }
+        if (!saveSettings(settings.copy(memoryDir = folder.path))) return
         refreshMemory(if (folder.path == File(path).path) null else "That folder already has files with the same names, so the notes go in a new folder inside it.")
     }
 
     fun setDesktopProject(path: String) {
-        settings = settings.copy(desktopProject = path).also { it.save(dir) }
-        desktopUpdate.refreshAsync()
+        if (saveSettings(settings.copy(desktopProject = path))) desktopUpdate.refreshAsync()
     }
 
     /** "Update BaseCamp": builds, then closes the app so the installer can swap in the new version and restart it. */
@@ -257,8 +272,7 @@ class AppState(
     }
 
     fun setProjectDir(app: PhoneApp, path: String) {
-        settings = (if (app == PhoneApp.TODO) settings.copy(todoProject = path) else settings.copy(budgetProject = path)).also { it.save(dir) }
-        phoneUpdates.refreshAsync()
+        if (saveSettings(if (app == PhoneApp.TODO) settings.copy(todoProject = path) else settings.copy(budgetProject = path))) phoneUpdates.refreshAsync()
     }
 
     // ---- budget polling -------------------------------------------------------------------------------------
@@ -297,7 +311,7 @@ class AppState(
 
     fun setWorkbookPath(path: String) {
         if (path == settings.workbookPath) return
-        settings = settings.copy(workbookPath = path).also { it.save(dir) }
+        if (!saveSettings(settings.copy(workbookPath = path))) return
         val wasBackingUp = background && serverRunning
         budgetService.stopBackups()
         budgetService = BudgetService(workbookPathOrDefault(path), budgetDataDir)
@@ -310,16 +324,20 @@ class AppState(
 
     // ---- reviews and portfolio ------------------------------------------------------------------------------
 
-    fun saveReview(r: WeeklyReview) {
-        ReviewStore.save(dir, r)
+    /** False (with [saveError] set) when it could not be saved; nothing changes then. */
+    fun saveReview(r: WeeklyReview): Boolean {
+        if (!saving("review") { ReviewStore.save(dir, r) }) return false
         reviews = ReviewStore.load(dir)
         refreshMemory()
+        return true
     }
 
-    fun savePortfolio(items: List<PortfolioItem>) {
-        PortfolioStore.save(dir, items)
+    /** False (with [saveError] set) when it could not be saved; nothing changes then. */
+    fun savePortfolio(items: List<PortfolioItem>): Boolean {
+        if (!saving("portfolio") { PortfolioStore.save(dir, items) }) return false
         portfolio = items
         refreshMemory()
+        return true
     }
 
     fun newPortfolioId(): String = UUID.randomUUID().toString()

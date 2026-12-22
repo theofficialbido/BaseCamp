@@ -110,7 +110,7 @@ fun ReviewScreen(app: AppState) {
                     Field("Focus for next week", nextFocus) { v -> edit { it.copy(nextFocus = v) } }
                     Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Button(onClick = {
-                            app.saveReview(
+                            val saved = app.saveReview(
                                 WeeklyReview(
                                     weekStart = LocalDate.ofEpochDay(weekStart).toString(),
                                     planWeekNo = stat?.weekNo,
@@ -121,8 +121,8 @@ fun ReviewScreen(app: AppState) {
                                     savedAt = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")),
                                 )
                             )
-                            app.reviewDrafts.remove(weekStart)
-                            savedNote = "Saved. It is now part of the notes folder."
+                            if (saved) app.reviewDrafts.remove(weekStart)
+                            savedNote = if (saved) "Saved. It is now part of the notes folder." else "Not saved."
                         }, enabled = ReviewDraft.parseHours(hours) != null) { Text(if (existing == null) "Save review" else "Update review") }
                         if (ReviewDraft.parseHours(hours) == null) Subtle("Enter the hours as a number, like 12.5.", Modifier.padding(start = 14.dp))
                         savedNote?.let { Subtle(it, Modifier.padding(start = 14.dp)) }

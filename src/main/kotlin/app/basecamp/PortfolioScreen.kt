@@ -93,8 +93,9 @@ fun PortfolioScreen(app: AppState) {
             initial = PortfolioItem(app.newPortfolioId(), "", PortfolioKind.WRITE_UP, PortfolioStatus.IDEA, "", "", ""),
             title = "Add portfolio item",
             onDismiss = { adding = false },
-            onSave = { app.savePortfolio(items + it); adding = false },
+            onSave = { if (app.savePortfolio(items + it)) adding = false },
             onDelete = null,
+            error = app.saveError,
         )
     }
     editing?.let { item ->
@@ -102,8 +103,9 @@ fun PortfolioScreen(app: AppState) {
             initial = item,
             title = "Edit item",
             onDismiss = { editing = null },
-            onSave = { updated -> app.savePortfolio(items.map { if (it.id == updated.id) updated else it }); editing = null },
-            onDelete = { app.savePortfolio(items.filter { it.id != item.id }); editing = null },
+            onSave = { updated -> if (app.savePortfolio(items.map { if (it.id == updated.id) updated else it })) editing = null },
+            onDelete = { if (app.savePortfolio(items.filter { it.id != item.id })) editing = null },
+            error = app.saveError,
         )
     }
 }
@@ -141,6 +143,7 @@ private fun ItemDialog(
     onDismiss: () -> Unit,
     onSave: (PortfolioItem) -> Unit,
     onDelete: (() -> Unit)?,
+    error: String?,
 ) {
     var name by remember { mutableStateOf(initial.title) }
     var kind by remember { mutableStateOf(initial.kind) }
@@ -177,6 +180,7 @@ private fun ItemDialog(
                 OutlinedTextField(url, { url = it }, label = { Text("Link (GitHub, blog, certificate)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(date, { date = it }, label = { Text("Date (YYYY-MM-DD)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(notes, { notes = it }, label = { Text("Notes") }, minLines = 2, maxLines = 4, modifier = Modifier.fillMaxWidth())
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
             }
         },
         confirmButton = {

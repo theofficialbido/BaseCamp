@@ -19,7 +19,17 @@ fun writeAtomic(file: File, text: String) {
     val tmp = File.createTempFile(file.name + ".", ".tmp", file.absoluteFile.parentFile)
     try {
         tmp.writeText(text, StandardCharsets.UTF_8)
-        Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        var tries = 0
+        while (true) {
+            try {
+                Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                break
+            } catch (e: java.io.IOException) {
+                // Antivirus, a backup or an editor may hold the file for a moment.
+                if (++tries >= 5) throw e
+                Thread.sleep(50)
+            }
+        }
     } finally {
         tmp.delete()
     }

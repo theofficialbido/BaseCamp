@@ -180,6 +180,26 @@ class DesktopTest {
     }
 
     @Test
+    fun aFailedSaveIsReportedAndChangesNothing() {
+        val dir = DataDir(tmp.newFolder("data"))
+        File_settings(dir, tmp.newFolder("memory").path)
+        val app = AppState(dir, autoPollBudget = false, budgetDataDir = tmp.newFolder("budget").toPath())
+        try {
+            // A folder with something in it cannot be replaced by a file, whoever runs the test.
+            java.io.File(dir.portfolioFile, "x").mkdirs()
+            val item = PortfolioItem("a", "A", PortfolioKind.PROJECT, PortfolioStatus.IDEA, "", "", "")
+            assertFalse(app.savePortfolio(listOf(item)))
+            assertTrue(app.portfolio.isEmpty())
+            assertTrue(app.saveError!!.contains("portfolio"))
+            dir.portfolioFile.deleteRecursively()
+            assertTrue(app.savePortfolio(listOf(item)))
+            assertEquals(null, app.saveError)
+        } finally {
+            app.shutdown()
+        }
+    }
+
+    @Test
     fun aHugeWriteUpNumberInThePlanDoesNotBreakSyncs() {
         val dir = DataDir(tmp.newFolder("data"))
         File_settings(dir, tmp.newFolder("memory").path)
