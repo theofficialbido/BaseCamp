@@ -40,6 +40,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -460,6 +461,7 @@ internal fun BudgetEntries(app: AppState, nav: Nav) {
                     it.place.lowercase().contains(q) || it.category.lowercase().contains(q)
             }
     }
+    LaunchedEffect(q, month, kind, account) { ui.entriesFiltered(listOf(q, month, kind, account)) }
     val days = remember(rows) { BudgetView.byDay(rows) }
     val chip = Modifier.pointerHoverIcon(PointerIcon.Hand)
 

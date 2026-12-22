@@ -63,6 +63,15 @@ class BudgetUiState {
     val entriesList = LazyListState()
     val overviewScroll = ScrollState(0)
     val historyScroll = ScrollState(0)
+
+    private var listed: Any? = null
+
+    /** Takes Entries back to the top when its [filters] change, but not when it is only shown again after Back. */
+    fun entriesFiltered(filters: Any) {
+        if (listed != null && listed != filters) entriesList.requestScrollToItem(0)
+        listed = filters
+    }
+
     private var historyPick by mutableStateOf<YearMonth?>(null)
     private var historyBase by mutableStateOf<YearMonth?>(null)
 
