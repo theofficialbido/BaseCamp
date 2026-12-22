@@ -1,6 +1,7 @@
 package app.basecamp
 
 import androidx.compose.ui.graphics.Color
+import app.basecamp.budget.PhoneSummary
 import app.basecamp.budget.money
 
 /**
@@ -16,6 +17,21 @@ data class Attention(
 fun List<Attention>.about(project: Page?): List<Attention> = if (project == null) this else filter { it.project == project }
 
 private const val PHONE_STALE_MS = 24L * 60 * 60 * 1000
+
+/** The month's categories that are over, unplanned, close to plan or heading over it; each category once. */
+fun budgetAttention(s: PhoneSummary): List<Attention> {
+    val heading = s.atRisk.map { it.name.lowercase() }.toSet()
+    return s.categories.mapNotNull {
+        val used = " (" + (it.percent * 100).toInt() + "% of " + money(it.planned) + ")"
+        val text = when (it.status) {
+            "OVER" -> " is over plan$used"
+            "UNPLANNED" -> " has " + money(it.actual) + " spent but no plan"
+            "WATCH" -> if (it.name.lowercase() in heading) null else " is close to its plan$used"
+            else -> null
+        }
+        text?.let { t -> Attention(it.name + t, budgetTone(it.status), Page.BUDGET, 0) }
+    } + s.atRisk.map { Attention(it.name + " is on pace to go over plan this month", Warn, Page.BUDGET, 0) }
+}
 
 /** Merges what needs a look from both projects, worst first. */
 fun attentionItems(app: AppState): List<Attention> {
@@ -38,20 +54,7 @@ fun attentionItems(app: AppState): List<Attention> {
         out += Attention("Milestone " + it.id + " was due " + fmtShort(it.dueDay), Bad, Page.TASKS, 0)
     }
 
-    val b = app.budgetView?.summary
-    if (b != null) {
-        b.categories.filter { it.status == "OVER" || it.status == "WATCH" }.forEach {
-            val pct = (it.percent * 100).toInt()
-            out += Attention(
-                it.name + (if (it.status == "OVER") " is over plan" else " is close to its plan") +
-                    " (" + pct + "% of " + money(it.planned) + ")",
-                budgetTone(it.status), Page.BUDGET, 0,
-            )
-        }
-        b.atRisk.forEach {
-            out += Attention(it.name + " is on pace to go over plan this month", Warn, Page.BUDGET, 0)
-        }
-    }
+    app.budgetView?.summary?.let { out += budgetAttention(it) }
     if (app.desktopUpdate.info.status == UpdateStatus.OUT_OF_DATE) {
         out += Attention("BaseCamp's source has changed since this build. Update it from Settings.", Warn, Page.SETTINGS)
     }
