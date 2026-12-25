@@ -11,7 +11,7 @@ kotlin { jvmToolchain(17) }
 // The same build number as the phone apps: minutes since 2026-01-01, so every build is newer than the last and the app
 // can tell when it was built. Settings compares it with the sources to offer "Update BaseCamp".
 val appVersionCode = ((System.currentTimeMillis() - 1_767_225_600_000L) / 60_000L).toInt()
-val appVersionName = "1.2"
+val appVersionName = "1.3"
 // Where the in-app updater looks for releases ("owner/repo"). Forks can build with -PupdateRepo=owner/repo.
 val updateRepo = (findProperty("updateRepo") as String?) ?: "theofficialbido/BaseCamp"
 
