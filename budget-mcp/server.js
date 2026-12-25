@@ -200,8 +200,10 @@ function breakdown(a) {
   const to = a.to || s.monthEnd || ymd(new Date(now.getFullYear(), now.getMonth() + 1, 0));
   if (!parseDay(from) || !parseDay(to)) return text('from/to must be yyyy-MM-dd dates.', true);
   const by = String(a.group_by || 'category').toLowerCase();
-  const keyf = { category: (e) => e.category || '(none)', place: (e) => e.place || '(unknown)', account: (e) => e.account || '(none)', day: (e) => e.day }[by];
-  if (!keyf) return text('group_by must be category, place, account or day.', true);
+  const keys = { category: (e) => e.category || '(none)', place: (e) => e.place || '(unknown)', account: (e) => e.account || '(none)', day: (e) => e.day };
+  // hasOwn: "constructor" or "__proto__" would otherwise pick up something every object has.
+  if (!Object.hasOwn(keys, by)) return text('group_by must be category, place, account or day.', true);
+  const keyf = keys[by];
   const ex = d.snap.entries.filter((e) => e.kind === 'EXPENSE' && e.day >= from && e.day <= to);
   const total = ex.reduce((x, e) => x + entryAmt(e), 0);
   const g = new Map();
@@ -260,7 +262,8 @@ function dailyReview(a) {
 }
 
 function canAfford(a) {
-  const amount = +a.amount;
+  // Numbers, or numbers written as text; +true and +[5] would pass for amounts too.
+  const amount = typeof a.amount === 'number' || typeof a.amount === 'string' ? +a.amount : NaN;
   if (!(amount > 0) || !isFinite(amount)) return text('amount must be a number greater than 0.', true);
   const d = load(); if (d.msg) return text(d.msg);
   const { snap } = d, s = snap.summary;

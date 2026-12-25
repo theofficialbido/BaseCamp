@@ -184,6 +184,12 @@ const has = (t, ...subs) => subs.every((s) => t.includes(s));
   check('negative account warning', has(t, 'WARNING', 'would go negative') && t.includes('-200 EGP'));
   t = await c.tool('can_afford', { amount: 100, account: 'Checking' });
   check('no warning when fine', !t.includes('would go negative') && t.includes('7,350.5 EGP'));
+  r = await c.req('tools/call', { name: 'can_afford', arguments: { amount: true } });
+  check('a yes/no is not an amount', r.result.isError === true);
+  for (const bad of ['constructor', '__proto__']) {
+    r = await c.req('tools/call', { name: 'spending_breakdown', arguments: { group_by: bad } });
+    check(`group_by ${bad} is refused`, r.result.isError === true && r.result.content[0].text.includes('group_by must be'));
+  }
   r = await c.req('tools/call', { name: 'can_afford', arguments: { amount: -5 } });
   check('invalid amount is tool error', r.result.isError === true);
   r = await c.req('tools/call', { name: 'nope', arguments: {} });
