@@ -139,6 +139,13 @@ class UnifiedServerTest {
     }
 
     @Test
+    fun aSnapshotFromAPhoneSetToAnOldDateIsAccepted() {
+        val base = start()
+        val old = SyncJson.encode(SyncSnapshot("Pixel", 1_000, LocalDate.of(1960, 1, 1).toEpochDay(), 0, emptyList(), null))
+        assertEquals(200, send("$base/api/todo/sync", "POST", old, code = token).statusCode())
+    }
+
+    @Test
     fun aSnapshotWithImpossibleDaysIsRefused() {
         val base = start()
         val wild = SyncJson.encode(SyncSnapshot("Pixel", 1_000, Long.MAX_VALUE, 0, emptyList(), null))

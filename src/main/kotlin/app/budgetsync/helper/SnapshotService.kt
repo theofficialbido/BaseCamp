@@ -48,14 +48,15 @@ fun moveReplacing(tmp: Path, target: Path) {
     }
 }
 
+/** Entry dates the workbook accepts; anything else is a broken request, not an entry. */
+val BOOK_DATES: ClosedRange<LocalDate> = LocalDate.of(2000, 1, 1)..LocalDate.of(2100, 12, 31)
+private val BOOK_DAYS = BOOK_DATES.start.toEpochDay()..BOOK_DATES.endInclusive.toEpochDay()
+
 /**
  * Takes one snapshot from the phone: keeps it as the redundancy copy, writes the briefing files, and applies whatever the
  * phone has not synced yet to the workbook through the same idempotent operations the individual endpoints use.
  * Applying twice is harmless, so a retry after a dropped connection never duplicates anything.
  */
-/** Entry dates the workbook accepts; anything else is a broken request, not an entry. */
-val BOOK_DATES: ClosedRange<LocalDate> = LocalDate.of(2000, 1, 1)..LocalDate.of(2100, 12, 31)
-
 class SnapshotService(
     private val book: BudgetWorkbook,
     private val ledger: SyncLedger,
@@ -84,8 +85,7 @@ class SnapshotService(
 
         // entries the laptop cannot use (no amount, no id) are skipped, not allowed to fail the whole batch
         val entries = snapshot.entries.filter {
-            !it.synced && it.id.isNotBlank() && it.amount.isFinite() && it.amount > 0 &&
-                it.day in BOOK_DATES.start.toEpochDay()..BOOK_DATES.endInclusive.toEpochDay()
+            !it.synced && it.id.isNotBlank() && it.amount.isFinite() && it.amount > 0 && it.day in BOOK_DAYS
         }
         val tookEntries = if (entries.isEmpty()) emptyList()
         else book.append(
@@ -131,6 +131,7 @@ object BriefWriter {
         }
         if (waiting > 0) md.appendLine("\n$waiting entr${if (waiting == 1) "y" else "ies"} on the phone had not reached the workbook before this sync.")
         val recent = s.entries
+            .filter { it.day in BOOK_DAYS }   // a day that is no date cannot be printed, and must not fail the sync
             .sortedWith(compareByDescending<app.budgetsync.sync.SnapshotEntry> { it.day }.thenByDescending { it.createdAt })
             .take(10)
         if (recent.isNotEmpty()) {
