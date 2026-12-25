@@ -68,7 +68,7 @@ class SyncServer(
                     return@handle
                 }
                 val snapshot = try {
-                    SyncJson.decode(String(body, Charsets.UTF_8))
+                    SyncJson.decode(String(body, Charsets.UTF_8)).checked()
                 } catch (e: Exception) {
                     reply(ex, 400, """{"ok":false,"error":"bad snapshot"}""")
                     return@handle

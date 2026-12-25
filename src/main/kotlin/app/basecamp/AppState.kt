@@ -120,7 +120,7 @@ class AppState(
     init {
         runCatching {
             if (dir.snapshotFile.exists()) {
-                snapshot = SyncJson.decode(dir.snapshotFile.readText())
+                snapshot = SyncJson.decode(dir.snapshotFile.readText()).checked()
                 lastSyncMillis = dir.snapshotFile.lastModified()
             }
         }

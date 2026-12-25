@@ -139,6 +139,18 @@ class UnifiedServerTest {
     }
 
     @Test
+    fun aSnapshotWithImpossibleDaysIsRefused() {
+        val base = start()
+        val wild = SyncJson.encode(SyncSnapshot("Pixel", 1_000, Long.MAX_VALUE, 0, emptyList(), null))
+        assertEquals(400, send("$base/api/todo/sync", "POST", wild, code = token).statusCode())
+        assertTrue(todoSnapshots.isEmpty())
+        val farOff = budgetBody().replace("\"day\":${today.toEpochDay()}", "\"day\":${Long.MAX_VALUE}")
+        assertEquals(200, send("$base/api/budget/sync", "POST", farOff, code = token).statusCode())
+        assertEquals(400, send("$base/api/budget/expenses", "POST", """[{"id":"x","date":"+99999-01-01","amount":5}]""", code = token).statusCode())
+        assertTrue(!send("$base/api/budget/state", code = token).body().contains("Unified cafe"))
+    }
+
+    @Test
     fun budgetSnapshotLandsInTheWorkbookOnce() {
         val base = start()
         val first = send("$base/api/budget/sync", "POST", budgetBody(), code = token)

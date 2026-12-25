@@ -113,6 +113,15 @@ class SyncV2Test {
     }
 
     @Test
+    fun aBodyWithoutItsListsDoesNotReplaceTheLastSnapshot() {
+        val base = start()
+        assertEquals(200, post(base, sample()).statusCode())
+        assertEquals(400, post(base, """{"version":2}""").statusCode())
+        assertEquals(400, post(base, """{"version":2,"accounts":[null],"entries":[]}""").statusCode())
+        assertEquals(sample(), Files.readString(dir.resolve("snapshot.json")))
+    }
+
+    @Test
     fun briefHasBalancesTodayAndWatchList() {
         val out = Files.createTempDirectory("brief-v2")
         BriefWriterV2.write(out, ObjectMapper().readTree(sample()), 1796030869000L)
