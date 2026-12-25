@@ -139,6 +139,8 @@ class BudgetWorkbook(private val path: Path, private val dataDir: Path) {
             val assigned = LinkedHashMap<String, Slot>()
             var wrote = false
             for (item in items) {
+                // The same id twice in one request is one entry: the ledger only learns of it after the loop.
+                assigned[item.id]?.let { slot -> results += AppendResult(item.id, slot.row, "already"); continue }
                 val isIncome = item.category.equals(INCOME, ignoreCase = true)
                 val layout = if (isIncome) incomeLayout else logLayout
                 val sheet = if (isIncome) ensureIncomeSheet(wb, log) else log
