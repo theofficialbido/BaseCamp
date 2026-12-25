@@ -11,7 +11,7 @@ kotlin { jvmToolchain(17) }
 // The same build number as the phone apps: minutes since 2026-01-01, so every build is newer than the last and the app
 // can tell when it was built. Settings compares it with the sources to offer "Update BaseCamp".
 val appVersionCode = ((System.currentTimeMillis() - 1_767_225_600_000L) / 60_000L).toInt()
-val appVersionName = "1.2"
+val appVersionName = "1.3"
 // Where the in-app updater looks for releases ("owner/repo"). Forks can build with -PupdateRepo=owner/repo.
 val updateRepo = (findProperty("updateRepo") as String?) ?: "theofficialbido/BaseCamp"
 
@@ -62,7 +62,8 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Msi)
             packageName = "BaseCamp"
-            packageVersion = "1.0.0"
+            // The app's own version; Windows installers want three parts.
+            packageVersion = (appVersionName.split(".") + listOf("0", "0")).take(3).joinToString(".")
             description = "Desktop hub for the BudgetSync and ToDo phone apps"
             // The packaged runtime is trimmed; the sync server needs the JDK's built-in HTTP server module.
             modules("jdk.httpserver", "java.xml", "java.naming", "java.sql", "java.desktop", "java.logging", "jdk.unsupported")

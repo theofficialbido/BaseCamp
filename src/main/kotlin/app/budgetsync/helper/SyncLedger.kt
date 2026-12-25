@@ -58,8 +58,6 @@ class SyncLedger(private val file: Path) {
     }
 
     private fun save() {
-        val tmp = file.resolveSibling(file.fileName.toString() + ".tmp")
-        mapper.writeValue(tmp.toFile(), slots.mapValues { "${it.value.sheet}:${it.value.row}" })
-        Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING)
+        writeAtomic(file, mapper.writeValueAsString(slots.mapValues { "${it.value.sheet}:${it.value.row}" }))
     }
 }

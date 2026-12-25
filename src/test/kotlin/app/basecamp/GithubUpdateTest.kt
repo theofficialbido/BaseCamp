@@ -42,6 +42,17 @@ class GithubUpdateTest {
         assertTrue(GithubRules.isAllowedUrl(r.asset!!.url))
     }
 
+    @Test fun aDownloadThatDiffersFromGithubsHashIsRejected() {
+        val file = Files.createTempFile("asset", ".zip").toFile().apply { writeText("abc") }
+        val abc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        val listed = """{"tag_name":"v2","assets":[{"name":"a.zip","browser_download_url":"https://github.com/a.zip","digest":"sha256:$abc"}]}"""
+        assertEquals(abc, ReleaseJson.parse(listed)?.asset?.sha256)
+        assertTrue(GithubRules.matchesSha256(file, abc.uppercase()))
+        assertTrue(GithubRules.matchesSha256(file, ""), "no hash listed")
+        file.appendText("d")
+        assertFalse(GithubRules.matchesSha256(file, abc))
+    }
+
     @Test fun draftsPreReleasesAndMissingAssetsAreHandled() {
         assertNull(ReleaseJson.parse("""{"tag_name":"v2","draft":true}"""))
         assertNull(ReleaseJson.parse("""{"tag_name":"v2","prerelease":true}"""))
@@ -124,6 +135,40 @@ class GithubUpdateTest {
         assertEquals(home, GithubRules.installDir(null, java.path))
         assertNull(GithubRules.installDir(null, "C:/Program Files/Java/bin/java.exe"))
         assertNull(GithubRules.installDir(null, null))
+    }
+
+    /** The real helper on throwaway folders, started from inside the install folder as the app starts it. */
+    @Test fun theHelperReplacesAFolderItWasStartedIn() {
+        val tmp = Files.createTempDirectory("gh-apply").toFile()
+        val harmless = File(System.getenv("SystemRoot") ?: return, "System32/hostname.exe")
+        if (!harmless.isFile) return   // not Windows
+        val target = File(tmp, "apps/BaseCamp").apply { mkdirs() }
+        val source = File(tmp, "staging/BaseCamp").apply { mkdirs() }
+        harmless.copyTo(File(target, "BaseCamp.exe"))
+        harmless.copyTo(File(source, "BaseCamp.exe"))
+        File(target, "version.txt").writeText("old")
+        File(source, "version.txt").writeText("new")
+        val script = File(tmp, "apply-update.ps1")
+        script.writeBytes(javaClass.getResourceAsStream("/apply-update.ps1")!!.use { it.readBytes() })
+        val p = ProcessBuilder(
+            "powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script.path, "-Source", source.path, "-Target", target.path,
+        ).directory(target).redirectErrorStream(true).redirectOutput(File(tmp, "out.log"))
+        p.environment()["LOCALAPPDATA"] = File(tmp, "local").path
+        assertTrue(p.start().waitFor(90, java.util.concurrent.TimeUnit.SECONDS))
+        assertEquals("new", File(target, "version.txt").readText(), File(tmp, "local/BaseCamp/install.log").readText())
+        assertEquals("old", File(tmp, "apps/BaseCamp.old/version.txt").readText())
+    }
+
+    @Test fun anUpdateThatNeverFinishedIsReportedOnceAtTheNextStart() {
+        val dir = Files.createTempDirectory("gh-pending").toFile()
+        val pending = File(dir, "pending-update.txt").apply { writeText("1.3") }
+        val old = GithubUpdater("o/r", "1.2", dir, null, fetch = { json })
+        assertTrue(old.installError!!.contains("1.3"))
+        assertTrue(old.failed)
+        assertFalse(pending.exists())
+        assertNull(GithubUpdater("o/r", "1.2", dir, null, fetch = { json }).installError)
+        pending.writeText("1.3")
+        assertNull(GithubUpdater("o/r", "1.3", dir, null, fetch = { json }).installError, "it did install")
     }
 
     @Test fun checkReportsNewerSameAndFailures() {

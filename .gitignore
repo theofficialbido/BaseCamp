@@ -14,3 +14,7 @@ local.properties
 signing.env
 node_modules/
 *.log
+.env
+.env.*
+*.p12
+*.pem

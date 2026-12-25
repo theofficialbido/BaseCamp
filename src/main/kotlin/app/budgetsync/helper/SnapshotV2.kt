@@ -18,6 +18,11 @@ object SnapshotStoreV2 {
     /** Stores [rawJson] atomically, writes sync-status.json and the briefs. Returns receivedAt (epoch ms). One sync at a time. */
     @Synchronized
     fun receive(dataDir: Path, rawJson: String, root: JsonNode, receivedAt: Long = System.currentTimeMillis()): Long {
+        // Checked before anything is written: a body without them would replace the last good snapshot with nothing.
+        for (name in listOf("accounts", "entries")) {
+            val list = root.path(name)
+            require(list.isArray && list.all { it.isObject }) { "$name must be a list of objects" }
+        }
         writeAtomic(dataDir.resolve("snapshot.json"), rawJson)
         val status = ObjectMapper().createObjectNode().apply {
             put("receivedAt", receivedAt)

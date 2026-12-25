@@ -40,6 +40,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -82,7 +83,7 @@ internal fun BudgetHistory(app: AppState, nav: Nav) {
     val rows = current.filter { it.actual > 0 || (previous.firstOrNull { p -> p.name == it.name }?.actual ?: 0.0) > 0 }.sortedByDescending { it.actual }
 
     ScreenColumn {
-        Column(Modifier.verticalScroll(rememberScrollState())) {
+        Column(Modifier.verticalScroll(ui.historyScroll)) {
             BrandHeader("History and trends", monthLabel(selected), actions = { BudgetHeaderActions(app) }) {
                 Text("Spent in ${fullMonth(selected)}", color = OnBannerMuted, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = Spacing.sm))
                 Row(verticalAlignment = Alignment.Bottom) {
@@ -293,6 +294,7 @@ internal fun CategoryPage(app: AppState, nav: Nav, route: BudgetRoute.Category) 
                 if (parts.isNotEmpty()) StatLine(parts, color = OnBannerMuted, modifier = Modifier.padding(top = Spacing.sm))
             }
             Column(Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                BudgetStatusBanner(app, nav)
                 if (items.isEmpty()) {
                     EmptyNote("Nothing in $category in ${monthLabel(month)}.")
                     return@Column
@@ -397,6 +399,7 @@ internal fun AccountPage(app: AppState, nav: Nav, route: BudgetRoute.Account) {
                 )
             }
             Column(Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                BudgetStatusBanner(app, nav)
                 TwoColumns(
                     leftWeight = 0.7f,
                     left = {
@@ -460,6 +463,7 @@ internal fun BudgetEntries(app: AppState, nav: Nav) {
                     it.place.lowercase().contains(q) || it.category.lowercase().contains(q)
             }
     }
+    LaunchedEffect(q, month, kind, account) { ui.entriesFiltered(listOf(q, month, kind, account)) }
     val days = remember(rows) { BudgetView.byDay(rows) }
     val chip = Modifier.pointerHoverIcon(PointerIcon.Hand)
 

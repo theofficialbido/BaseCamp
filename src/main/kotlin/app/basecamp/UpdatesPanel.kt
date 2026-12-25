@@ -66,19 +66,25 @@ fun UpdatesPanel(app: AppState) {
     }
 }
 
-/** The banner above every page when a newer release is out. */
+/** The banner above every page when a newer release is out, or installing one failed. */
 @Composable
 fun UpdateBanner(app: AppState) {
     val u = app.githubUpdate
-    val r = u.release ?: return
-    if (!u.available && u.working == null) return
+    val r = u.release
+    val error = u.installError.takeIf { u.working == null }
+    if (!u.available && u.working == null && error == null) return
     androidx.compose.foundation.layout.Box(Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp)) {
     Banner(
-        title = "BaseCamp " + r.version + " is available",
-        body = u.working ?: (u.canInstall ?: "You have " + u.currentVersion + ". Your data is kept."),
-        tone = Good,
+        title = if (error != null) "BaseCamp was not updated" else "BaseCamp " + r?.version.orEmpty() + " is available",
+        body = u.working ?: error ?: (u.canInstall ?: "You have " + u.currentVersion + ". Your data is kept."),
+        tone = if (error != null) Bad else Good,
     ) {
-        if (u.canInstall == null && u.working == null) Button(onClick = { app.installGithubUpdate() }) { Text("Update and restart") }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (error != null) TextButton(onClick = { u.dismissInstallError() }) { Text("Dismiss") }
+            if (u.available && u.canInstall == null && u.working == null) {
+                Button(onClick = { app.installGithubUpdate() }) { Text(if (error != null) "Try again" else "Update and restart") }
+            }
+        }
     }
     }
 }

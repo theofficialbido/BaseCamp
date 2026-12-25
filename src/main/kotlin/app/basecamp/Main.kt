@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -37,6 +38,9 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import kotlinx.coroutines.delay
 import app.basecamp.theme.ThemeMode
+import java.io.File
+import javax.swing.JOptionPane
+import kotlin.system.exitProcess
 
 enum class Page(val label: String, val icon: ImageVector) {
     HOME("Home", Icons.Filled.Home),
@@ -82,8 +86,21 @@ class Nav {
     }
 }
 
-fun main() = application {
-    val app = remember { AppState(DataDir.default()).also { it.refreshMemory() } }
+/** Kept here so it is held until the process ends. */
+private var instanceLock: InstanceLock? = null
+
+fun main() {
+    val dir = DataDir.default()
+    instanceLock = InstanceLock.acquire(File(dir.root, "instance.lock"))
+    if (instanceLock == null) {
+        JOptionPane.showMessageDialog(null, "BaseCamp is already running. Look for its window on the taskbar.", "BaseCamp", JOptionPane.INFORMATION_MESSAGE)
+        exitProcess(0)
+    }
+    runApp(dir)
+}
+
+private fun runApp(dir: DataDir) = application {
+    val app = remember { AppState(dir).also { it.refreshMemory() } }
     val nav = remember { Nav() }
     Window(
         onCloseRequest = {
@@ -137,6 +154,11 @@ private fun Root(app: AppState, nav: Nav) {
                 androidx.compose.foundation.layout.Column(Modifier.weight(1f).fillMaxSize()) {
                     if (nav.page != Page.SETTINGS) {
                         UpdateBanner(app)
+                    }
+                    app.saveError?.let { e ->
+                        Box(Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp)) {
+                            Banner("Not saved", e, Bad) { TextButton(onClick = { app.dismissSaveError() }) { Text("Dismiss") } }
+                        }
                     }
                     Box(Modifier.weight(1f).fillMaxSize()) {
                         when (nav.page) {

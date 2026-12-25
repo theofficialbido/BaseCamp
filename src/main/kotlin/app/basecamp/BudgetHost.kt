@@ -98,7 +98,11 @@ object BudgetRoutes {
         }
         s.createContext("$prefix/state") { ex ->
             guard(ex) {
-                if (ex.requestMethod != "GET") json(ex, 405, mapOf("error" to "GET only")) else json(ex, 200, svc().book.readState())
+                if (ex.requestMethod != "GET") { json(ex, 405, mapOf("error" to "GET only")); return@guard }
+                // The phone asks this before every sync to find BaseCamp, so it must answer without a usable workbook too.
+                // None of the state's fields are sent then: an old phone would read an empty log as "everything was deleted".
+                val state = try { svc().book.readState() } catch (e: Exception) { null }
+                json(ex, 200, state ?: linkedMapOf("ok" to true, "app" to "BaseCamp", "workbook" to false))
             }
         }
         s.createContext("$prefix/app") { ex -> guard(ex) { serveUpdateFile(ex, svc().updateDir, prefix) } }

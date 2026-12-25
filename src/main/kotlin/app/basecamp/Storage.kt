@@ -19,10 +19,42 @@ fun writeAtomic(file: File, text: String) {
     val tmp = File.createTempFile(file.name + ".", ".tmp", file.absoluteFile.parentFile)
     try {
         tmp.writeText(text, StandardCharsets.UTF_8)
-        Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        app.budgetsync.helper.moveReplacing(tmp.toPath(), file.toPath())
     } finally {
         tmp.delete()
     }
+}
+
+/** Unreadable files that could not even be copied yet; they must not be written over until they have been. */
+private val uncopied = java.util.Collections.synchronizedSet(HashSet<File>())
+
+/** Keeps a copy of [file] as name.bad-time (once per content), because the next save would lose what could not be read. */
+private fun keepCopy(file: File) {
+    uncopied += file
+    val bytes = file.readBytes()
+    val prefix = file.name + ".bad-"
+    val kept = file.absoluteFile.parentFile.listFiles { f -> f.isFile && f.name.startsWith(prefix) }.orEmpty()
+    if (kept.none { it.length() == bytes.size.toLong() && it.readBytes().contentEquals(bytes) }) {
+        val stamp = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS"))
+        File(file.absoluteFile.parentFile, prefix + stamp).writeBytes(bytes)
+    }
+    uncopied -= file
+}
+
+/** The JSON list in [file], or null when there is none. One that exists but cannot be read is tried again, then copied. */
+private fun readList(file: File): JSONArray? {
+    fun read() = runCatching { JSONArray(file.readText()) }.getOrNull()
+    if (!file.exists()) return null
+    read()?.let { return it }
+    // Maybe locked for a moment (antivirus, backup).
+    runCatching { Thread.sleep(200) }
+    return read() ?: null.also { runCatching { keepCopy(file) } }
+}
+
+/** [writeAtomic] for a file [readList] reads: refuses to replace one that could be neither read nor copied. */
+private fun writeList(file: File, arr: JSONArray) {
+    if (file in uncopied && file.exists()) keepCopy(file)
+    writeAtomic(file, arr.toString(2))
 }
 
 /** Everything the app keeps for itself lives under one folder (default %LOCALAPPDATA%\BaseCamp). */
@@ -39,6 +71,8 @@ class DataDir(val root: File) {
     /** Where the ToDo project's publishUpdate task puts app.apk and version.json. */
     val todoUpdateDir = File(root, "update" + File.separator + "todo")
     val reviewsDir = File(root, "reviews")
+    /** Review text typed but not saved yet, kept when the app closes. */
+    val reviewDraftsFile = File(root, "review_drafts.json")
 
     companion object {
         fun default(): DataDir {
@@ -183,8 +217,8 @@ data class DaySummary(
 
 object HistoryStore {
     fun load(dir: DataDir): List<DaySummary> {
-        val arr = runCatching { JSONArray(dir.historyFile.readText()) }.getOrNull() ?: return emptyList()
-        return (0 until arr.length()).mapNotNull {
+        val arr = readList(dir.historyFile) ?: return emptyList()
+        val rows = (0 until arr.length()).mapNotNull {
             runCatching {
                 val o = arr.getJSONObject(it)
                 DaySummary(
@@ -192,7 +226,9 @@ object HistoryStore {
                     o.getInt("minutesDone"), o.getInt("minutesPlanned"), o.getInt("overdueMinutes"),
                 )
             }.getOrNull()
-        }.sortedBy { it.date }
+        }
+        if (rows.size < arr.length()) runCatching { keepCopy(dir.historyFile) }
+        return rows.sortedBy { it.date }
     }
 
     fun upsert(dir: DataDir, entry: DaySummary): List<DaySummary> {
@@ -206,7 +242,7 @@ object HistoryStore {
                     .put("overdueMinutes", it.overdueMinutes)
             )
         }
-        writeAtomic(dir.historyFile, arr.toString(2))
+        writeList(dir.historyFile, arr)
         return sorted
     }
 }
@@ -246,6 +282,39 @@ object ReviewStore {
         }.sortedByDescending { it.weekStart }
     }
 
+    fun loadDrafts(dir: DataDir): Map<Long, ReviewDraft> = runCatching {
+        val o = JSONObject(dir.reviewDraftsFile.readText())
+        o.keys().asSequence().associate { week ->
+            val d = o.getJSONObject(week)
+            week.toLong() to ReviewDraft(
+                hours = d.optString("hours"), energy = d.optInt("energy", 3).coerceIn(1, 5), wentWell = d.optString("wentWell"),
+                blockers = d.optString("blockers"), learned = d.optString("learned"), links = d.optString("links"), nextFocus = d.optString("nextFocus"),
+            )
+        }
+    }.getOrElse {
+        // Closing with nothing typed deletes the file, so keep a copy of one that could not be read.
+        if (dir.reviewDraftsFile.exists()) runCatching { keepCopy(dir.reviewDraftsFile) }
+        emptyMap()
+    }
+
+    fun saveDrafts(dir: DataDir, drafts: Map<Long, ReviewDraft>) {
+        // Still not copied: this throws again while it cannot be read, which leaves the file as it is.
+        if (dir.reviewDraftsFile in uncopied && dir.reviewDraftsFile.exists()) keepCopy(dir.reviewDraftsFile)
+        if (drafts.isEmpty()) {
+            dir.reviewDraftsFile.delete()
+            return
+        }
+        val o = JSONObject()
+        drafts.forEach { (week, d) ->
+            o.put(
+                week.toString(),
+                JSONObject().put("hours", d.hours).put("energy", d.energy).put("wentWell", d.wentWell).put("blockers", d.blockers)
+                    .put("learned", d.learned).put("links", d.links).put("nextFocus", d.nextFocus),
+            )
+        }
+        writeAtomic(dir.reviewDraftsFile, o.toString(2))
+    }
+
     fun save(dir: DataDir, r: WeeklyReview) {
         val o = JSONObject().put("weekStart", r.weekStart).put("planWeekNo", r.planWeekNo ?: JSONObject.NULL)
             .put("hoursDone", r.hoursDone).put("energy", r.energy).put("wentWell", r.wentWell)
@@ -273,8 +342,8 @@ data class PortfolioItem(
 
 object PortfolioStore {
     fun load(dir: DataDir): List<PortfolioItem> {
-        val arr = runCatching { JSONArray(dir.portfolioFile.readText()) }.getOrNull() ?: return emptyList()
-        return (0 until arr.length()).mapNotNull {
+        val arr = readList(dir.portfolioFile) ?: return emptyList()
+        val items = (0 until arr.length()).mapNotNull {
             runCatching {
                 val o = arr.getJSONObject(it)
                 PortfolioItem(
@@ -285,6 +354,8 @@ object PortfolioStore {
                 )
             }.getOrNull()
         }
+        if (items.size < arr.length()) runCatching { keepCopy(dir.portfolioFile) }
+        return items
     }
 
     fun save(dir: DataDir, items: List<PortfolioItem>) {
@@ -295,6 +366,6 @@ object PortfolioStore {
                     .put("status", it.status.name).put("url", it.url).put("date", it.date).put("notes", it.notes)
             )
         }
-        writeAtomic(dir.portfolioFile, arr.toString(2))
+        writeList(dir.portfolioFile, arr)
     }
 }

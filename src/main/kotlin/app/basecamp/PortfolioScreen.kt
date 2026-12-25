@@ -1,7 +1,6 @@
 package app.basecamp
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -10,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
@@ -42,6 +43,7 @@ import java.time.LocalDate
 fun PortfolioScreen(app: AppState) {
     var editing by remember { mutableStateOf<PortfolioItem?>(null) }
     var adding by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf<PortfolioItem?>(null) }
     val items = app.portfolio
     val published = items.count { it.status == PortfolioStatus.PUBLISHED }
 
@@ -93,8 +95,9 @@ fun PortfolioScreen(app: AppState) {
             initial = PortfolioItem(app.newPortfolioId(), "", PortfolioKind.WRITE_UP, PortfolioStatus.IDEA, "", "", ""),
             title = "Add portfolio item",
             onDismiss = { adding = false },
-            onSave = { app.savePortfolio(items + it); adding = false },
+            onSave = { if (app.savePortfolio(items + it)) adding = false },
             onDelete = null,
+            error = app.saveError,
         )
     }
     editing?.let { item ->
@@ -102,8 +105,23 @@ fun PortfolioScreen(app: AppState) {
             initial = item,
             title = "Edit item",
             onDismiss = { editing = null },
-            onSave = { updated -> app.savePortfolio(items.map { if (it.id == updated.id) updated else it }); editing = null },
-            onDelete = { app.savePortfolio(items.filter { it.id != item.id }); editing = null },
+            onSave = { updated -> if (app.savePortfolio(items.map { if (it.id == updated.id) updated else it })) editing = null },
+            onDelete = { deleting = item },
+            error = app.saveError,
+        )
+    }
+    deleting?.let { item ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text("Delete this item?") },
+            text = { Text("\"${item.title}\" is removed from your portfolio. This cannot be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    deleting = null
+                    if (app.savePortfolio(items.filter { it.id != item.id })) editing = null
+                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } },
         )
     }
 }
@@ -111,7 +129,7 @@ fun PortfolioScreen(app: AppState) {
 @Composable
 private fun ItemCard(item: PortfolioItem, onEdit: () -> Unit) {
     val uri = LocalUriHandler.current
-    Panel(Modifier.fillMaxWidth().clickableCard(onEdit)) {
+    Panel(Modifier.fillMaxWidth().clip(RoundedCornerShape(Corners.card)).hoverClick(onClick = onEdit)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(item.title, fontWeight = FontWeight.SemiBold)
@@ -130,9 +148,6 @@ private fun ItemCard(item: PortfolioItem, onEdit: () -> Unit) {
     }
 }
 
-private fun Modifier.clickableCard(onClick: () -> Unit): Modifier =
-    this.then(Modifier.clickable(onClick = onClick))
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ItemDialog(
@@ -141,6 +156,7 @@ private fun ItemDialog(
     onDismiss: () -> Unit,
     onSave: (PortfolioItem) -> Unit,
     onDelete: (() -> Unit)?,
+    error: String?,
 ) {
     var name by remember { mutableStateOf(initial.title) }
     var kind by remember { mutableStateOf(initial.kind) }
@@ -177,6 +193,7 @@ private fun ItemDialog(
                 OutlinedTextField(url, { url = it }, label = { Text("Link (GitHub, blog, certificate)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(date, { date = it }, label = { Text("Date (YYYY-MM-DD)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(notes, { notes = it }, label = { Text("Notes") }, minLines = 2, maxLines = 4, modifier = Modifier.fillMaxWidth())
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
             }
         },
         confirmButton = {

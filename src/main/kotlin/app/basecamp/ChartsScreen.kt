@@ -69,7 +69,7 @@ fun ChartsSection(app: AppState) {
         .groupingBy { LocalDate.ofEpochDay(it.completedDay!!) }.eachCount()
     Panel(Modifier.fillMaxWidth()) {
         SectionTitle("Tasks completed per day")
-        CalendarHeatmap(perDay, LocalDate.ofEpochDay(a.today), unit = "tasks done")
+        CalendarHeatmap(perDay, LocalDate.ofEpochDay(a.today))
     }
     val byKind = tasks.filter { it.done && !it.isMilestone }
         .groupBy { it.kind?.lowercase()?.replaceFirstChar { c -> c.uppercase() } ?: "Other" }
@@ -121,10 +121,7 @@ private fun WeeklyBars(weeks: List<WeekStat>, today: Long) {
                 drawLine(markColor, Offset(cx, top), Offset(cx, top + plotH), strokeWidth = 2f)
             }
             if (i % 4 == 0 || weeks.size <= 12) {
-                drawText(
-                    measurer, fmtShort(w.weekStart), Offset(cx - 14.dp.toPx(), size.height - bottom + 6.dp.toPx()),
-                    TextStyle(color = labelColor, fontSize = 10.sp),
-                )
+                axisLabel(measurer, fmtShort(w.weekStart), cx - 14.dp.toPx(), size.height - bottom + 6.dp.toPx(), labelColor)
             }
         }
     }
@@ -173,10 +170,7 @@ private fun CumulativeLines(weeks: List<WeekStat>, today: Long) {
         if (idx >= 0) drawLine(markColor, Offset(x(idx), top), Offset(x(idx), top + plotH), strokeWidth = 2f)
         weeks.forEachIndexed { i, w ->
             if (i % 6 == 0) {
-                drawText(
-                    measurer, fmtShort(w.weekStart), Offset(x(i) - 14.dp.toPx(), size.height - bottom + 6.dp.toPx()),
-                    TextStyle(color = labelColor, fontSize = 10.sp),
-                )
+                axisLabel(measurer, fmtShort(w.weekStart), x(i) - 14.dp.toPx(), size.height - bottom + 6.dp.toPx(), labelColor)
             }
         }
     }

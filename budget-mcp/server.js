@@ -200,8 +200,10 @@ function breakdown(a) {
   const to = a.to || s.monthEnd || ymd(new Date(now.getFullYear(), now.getMonth() + 1, 0));
   if (!parseDay(from) || !parseDay(to)) return text('from/to must be yyyy-MM-dd dates.', true);
   const by = String(a.group_by || 'category').toLowerCase();
-  const keyf = { category: (e) => e.category || '(none)', place: (e) => e.place || '(unknown)', account: (e) => e.account || '(none)', day: (e) => e.day }[by];
-  if (!keyf) return text('group_by must be category, place, account or day.', true);
+  const keys = { category: (e) => e.category || '(none)', place: (e) => e.place || '(unknown)', account: (e) => e.account || '(none)', day: (e) => e.day };
+  // hasOwn: "constructor" or "__proto__" would otherwise pick up something every object has.
+  if (!Object.hasOwn(keys, by)) return text('group_by must be category, place, account or day.', true);
+  const keyf = keys[by];
   const ex = d.snap.entries.filter((e) => e.kind === 'EXPENSE' && e.day >= from && e.day <= to);
   const total = ex.reduce((x, e) => x + entryAmt(e), 0);
   const g = new Map();
@@ -233,6 +235,11 @@ function dailyReview(a) {
   const received = inc.reduce((x, e) => x + entryAmt(e), 0);
   const safe = s.safePerDay;
   const L = [`# Daily review, ${dayLabel(date)}`];
+  // Nobody asked for a particular day, so they expect today: say so when the phone has not synced since an earlier one.
+  const pcToday = ymd(new Date());
+  const note = !a.date && date < pcToday
+    ? `The phone last synced on ${dayLabel(date)}, so this is that day's review. Nothing from today (${dayLabel(pcToday)}) has arrived yet.` : null;
+  if (note) L.push(`> NOTE: ${note}`);
   if (snap.today && snap.today !== date) L.push(`(Phone's own date at last sync: ${dayLabel(snap.today)}.)`);
   if (!day.length) L.push('No entries recorded for this day.');
   if (ex.length) L.push('\n## Spent\n' + table(['Amount', 'Category', 'What', 'Where', 'Account'], ex.map((e) => [money(e.amount), e.category, e.description, e.place, e.account])));
@@ -248,13 +255,15 @@ function dailyReview(a) {
   else if (spent > safe) verdict = `Above your safe daily amount by ${money(spent - safe)}`;
   else verdict = 'On track';
   if (hit.some((c) => c.status === 'OVER')) verdict += '; at least one category is over plan';
+  if (note) verdict += `; for ${dayLabel(date)}, not today`;
   L.push(`\n**Verdict:** ${verdict}.`);
-  L.push('\n' + jsonBlock({ date, spent, received, safePerDay: safe, verdict, expenses: ex.map(entryJson), income: inc.map(entryJson), transfers: tr.map(entryJson) }));
+  L.push('\n' + jsonBlock({ date, ...(note ? { note } : {}), spent, received, safePerDay: safe, verdict, expenses: ex.map(entryJson), income: inc.map(entryJson), transfers: tr.map(entryJson) }));
   return withFresh(d, L.join('\n'));
 }
 
 function canAfford(a) {
-  const amount = +a.amount;
+  // Numbers, or numbers written as text; +true and +[5] would pass for amounts too.
+  const amount = typeof a.amount === 'number' || typeof a.amount === 'string' ? +a.amount : NaN;
   if (!(amount > 0) || !isFinite(amount)) return text('amount must be a number greater than 0.', true);
   const d = load(); if (d.msg) return text(d.msg);
   const { snap } = d, s = snap.summary;

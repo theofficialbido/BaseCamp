@@ -9,12 +9,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +41,23 @@ fun SettingsScreen(app: AppState) {
     val addresses = remember(app.serverRunning) { SyncServer.localAddresses() }
     var portText by remember(app.settings.port) { mutableStateOf(app.settings.port.toString()) }
     var copied by remember { mutableStateOf<String?>(null) }
+    var promptCopied by remember { mutableStateOf(false) }
+    var confirmNewCode by remember { mutableStateOf(false) }
+
+    if (confirmNewCode) {
+        AlertDialog(
+            onDismissRequest = { confirmNewCode = false },
+            title = { Text("Create a new pairing code?") },
+            text = { Text("The current code stops working at once. Neither phone app syncs again until you enter the new code in it.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmNewCode = false
+                    copied = if (app.regenerateToken()) "New code created. Enter it in both phone apps." else null
+                }) { Text("Create new code") }
+            },
+            dismissButton = { TextButton(onClick = { confirmNewCode = false }) { Text("Cancel") } },
+        )
+    }
 
     ScreenColumn {
         BrandHeader("Settings", "Phone connection, phone app updates, budget sync, the notes folder for AI assistants and appearance.")
@@ -55,7 +74,7 @@ fun SettingsScreen(app: AppState) {
                 Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
                     Column {
                         Subtle("Address", size = 12)
-                        if (addresses.isEmpty()) Text("No network address found", color = Warn)
+                        if (addresses.isEmpty()) Text("No network address found", color = textTone(Warn))
                         addresses.forEach { Text(it, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace) }
                     }
                     Column {
@@ -69,7 +88,7 @@ fun SettingsScreen(app: AppState) {
                 }
                 Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedButton(onClick = { clipboard.setText(AnnotatedString(AppSettings.display(app.settings.token))); copied = "Code copied" }) { Text("Copy code") }
-                    OutlinedButton(onClick = { app.regenerateToken(); copied = "New code created. Enter it on the phone." }) { Text("New code") }
+                    OutlinedButton(onClick = { confirmNewCode = true }) { Text("New code") }
                     copied?.let { Subtle(it) }
                 }
                 Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -116,7 +135,7 @@ fun SettingsScreen(app: AppState) {
                     OutlinedButton(onClick = { app.refreshBudget() }) { Text("Check now") }
                     Text(
                         app.budgetStatusText(),
-                        color = if (app.budgetFresh() == Freshness.LIVE) Good else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (app.budgetFresh() == Freshness.LIVE) textTone(Good) else MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 13.sp, modifier = Modifier.padding(start = 12.dp),
                     )
                 }
@@ -166,9 +185,10 @@ fun SettingsScreen(app: AppState) {
                     OutlinedButton(onClick = { app.refreshMemory() }) { Text("Rebuild files") }
                     OutlinedButton(onClick = {
                         clipboard.setText(AnnotatedString(MemoryWriter.starterPrompt(app.memoryFolder)))
-                        copied = "Starter prompt copied. Paste it into Claude in any project."
+                        promptCopied = true
                     }) { Text("Copy starter prompt for Claude") }
                 }
+                if (promptCopied) Subtle("Starter prompt copied. Paste it into Claude in any project.", Modifier.padding(top = 8.dp))
                 Subtle(
                     "Tip: add this folder to a Claude project or start Claude Code inside it. The CLAUDE.md file " +
                         "explains every file to Claude.",

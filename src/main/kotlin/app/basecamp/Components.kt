@@ -21,6 +21,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -31,6 +32,22 @@ import androidx.compose.ui.unit.sp
 import app.basecamp.budget.BudgetFetch
 
 val NeutralGrey = Color(0xFF7C8294)
+/** An update handed over but not yet confirmed by the phone. */
+val SentTone = Color(0xFF4553C4)
+
+/**
+ * A fixed status tone as a text colour: the theme's readable version of it, since the fixed ones are made for dots and
+ * bars and are too pale on white or too dark on black to read.
+ */
+@Composable @ReadOnlyComposable
+fun textTone(tone: Color): Color = when (tone) {
+    Good -> incomeColor()
+    Warn -> watchColor()
+    Bad -> negativeColor()
+    NeutralGrey -> MaterialTheme.colorScheme.onSurfaceVariant
+    SentTone -> MaterialTheme.colorScheme.primary
+    else -> tone
+}
 
 /** How fresh a data source is, shown as a colored dot and a word (never color alone). */
 enum class Freshness(val word: String) {
@@ -99,9 +116,9 @@ fun StatTile(label: String, value: String, modifier: Modifier = Modifier, hint: 
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)).padding(16.dp),
     ) {
         Subtle(label, size = 12)
-        Text(
-            value, fontSize = 24.sp, fontWeight = FontWeight.Bold,
-            color = tone ?: MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = 4.dp),
+        FitText(
+            value, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold), minFontSize = 14.sp,
+            color = tone?.let { textTone(it) } ?: MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = 4.dp),
         )
         if (hint != null) Subtle(hint, modifier = Modifier.padding(top = 2.dp), size = 12)
     }
@@ -135,7 +152,7 @@ fun Banner(title: String, body: String, tone: Color, action: (@Composable () -> 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, fontWeight = FontWeight.SemiBold, color = tone)
+            Text(title, fontWeight = FontWeight.SemiBold, color = textTone(tone))
             Subtle(body, size = 13)
         }
         action?.invoke()

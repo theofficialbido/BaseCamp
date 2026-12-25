@@ -75,6 +75,15 @@ class BudgetWorkbookTest {
     }
 
     @Test
+    fun theSameIdTwiceInOneRequestIsWrittenOnce() {
+        fixture()
+        val r = book.append(listOf(expense("a"), expense("a")), ledger)
+        assertEquals(listOf("added", "already"), r.map { it.status })
+        assertEquals(listOf(3, 3), r.map { it.row })
+        assertEquals(2, book.readState().log.size)
+    }
+
+    @Test
     fun datesAreTheSameDayInEveryTimeZone() {
         val saved = java.util.TimeZone.getDefault()
         try {

@@ -2,6 +2,7 @@ package app.basecamp
 
 import app.basecamp.budget.BudgetFetch
 import app.basecamp.budget.BudgetMapping
+import app.basecamp.budget.BudgetView
 import app.basecamp.budget.PhoneSnapshot
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.junit.Assert.assertEquals
@@ -9,6 +10,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.time.LocalDate
 
 /** The Budget pages show the phone's version 2 snapshot, and "Live" means the phone really synced recently. */
 class BudgetPhoneTest {
@@ -61,6 +63,17 @@ class BudgetPhoneTest {
             val m = budgetFetchMessage(it, now)
             assertTrue(m, !m.contains("Excel", true) && !m.contains("workbook", true))
         }
+    }
+
+    @Test fun anOldDaysSpendingIsNotCalledToday() {
+        val phone = ok(now).budget   // the phone's day is 2026-11-30
+        fun view(day: Int, month: Int = 12) = BudgetView(phone, LocalDate.of(2026, month, day))
+        assertEquals("Spent today", spentTodayLabel(view(30, 11)))
+        assertEquals("", atLastSync(view(30, 11)))
+        assertEquals("Spent yesterday", spentTodayLabel(view(1)))
+        assertEquals("Spent Mon 30 Nov", spentTodayLabel(view(4)))
+        assertEquals(" at last sync", atLastSync(view(4)))
+        assertEquals("Spent today", spentTodayLabel(null))
     }
 
     // ---- reading the stored files ----

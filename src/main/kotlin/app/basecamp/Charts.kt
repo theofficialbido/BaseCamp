@@ -216,10 +216,16 @@ fun GroupedBarChart(
             }
             if (markIndex == i) drawLine(markColor, Offset(cx, topPad), Offset(cx, topPad + plotH), strokeWidth = 2f)
             if (i % labelEvery == 0) {
-                drawText(measurer, label, Offset(cx - 14.dp.toPx(), size.height - bottom + 6.dp.toPx()), TextStyle(color = labelColor, fontSize = 10.sp))
+                axisLabel(measurer, label, cx - 14.dp.toPx(), size.height - bottom + 6.dp.toPx(), labelColor)
             }
         }
     }
+}
+
+/** An x-axis label on one line, moved left when it would run past the chart's edge. */
+internal fun DrawScope.axisLabel(measurer: androidx.compose.ui.text.TextMeasurer, text: String, x: Float, y: Float, color: Color) {
+    val label = measurer.measure(text, TextStyle(color = color, fontSize = 10.sp), softWrap = false, maxLines = 1)
+    drawText(label, topLeft = Offset(x.coerceAtMost(size.width - label.size.width).coerceAtLeast(0f), y))
 }
 
 /** One or more lines over shared x labels. Null values break a line; dashed series draw as a projection. */
@@ -275,7 +281,7 @@ fun LineChart(
         }
         labels.forEachIndexed { i, label ->
             if (i % labelEvery == 0) {
-                drawText(measurer, label, Offset(x(i) - 14.dp.toPx(), size.height - bottom + 6.dp.toPx()), TextStyle(color = labelColor, fontSize = 10.sp))
+                axisLabel(measurer, label, x(i) - 14.dp.toPx(), size.height - bottom + 6.dp.toPx(), labelColor)
             }
         }
     }
@@ -368,7 +374,7 @@ fun HBarList(rows: List<HBarRow>, emptyText: String = "Nothing to show yet.") {
 /** A week-by-weekday grid like a contribution graph. Darker means more done that day. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun CalendarHeatmap(counts: Map<LocalDate, Int>, today: LocalDate, weeks: Int = 14, unit: String = "done") {
+fun CalendarHeatmap(counts: Map<LocalDate, Int>, today: LocalDate, weeks: Int = 14, unit: String = "task") {
     if (counts.values.sum() == 0) {
         ChartEmpty("Completed tasks will fill this in as you finish them.")
         return
@@ -402,7 +408,7 @@ fun CalendarHeatmap(counts: Map<LocalDate, Int>, today: LocalDate, weeks: Int = 
         }
         val h = hovered
         Subtle(
-            if (h == null) "Hover a square to see that day." else fmtDay(h.toEpochDay()) + ": " + (counts[h] ?: 0) + " " + unit,
+            if (h == null) "Hover a square to see that day." else fmtDay(h.toEpochDay()) + ": " + plural(counts[h] ?: 0, unit) + " done",
             modifier = Modifier.padding(top = 10.dp), size = 12,
         )
     }

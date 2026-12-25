@@ -164,6 +164,13 @@ const has = (t, ...subs) => subs.every((s) => t.includes(s));
   check('total vs safe', has(t, '500 EGP', '245 EGP'));
   check('verdict above', t.includes('Above your safe daily amount by 255 EGP'));
   check('trouble categories', has(t, 'Going out: WATCH', 'Groceries: OVER'));
+  check('no note when the phone synced today', !t.includes('NOTE'));
+  write(dir, { ...sample(), today: daysAgo(1) }, Date.now() - 20 * 3600 * 1000);
+  t = await c.tool('daily_review');
+  check('a phone last synced yesterday is not reviewed as today', has(t, 'NOTE: The phone last synced on', 'Nothing from today', 'not today'), t);
+  t = await c.tool('daily_review', { date: daysAgo(1) });
+  check('no note for a day asked for', !t.includes('NOTE'), t);
+  write(dir, sample(), Date.now() - 2 * 3600 * 1000);
   t = await c.tool('daily_review', { date: daysAgo(2) });
   check('on track day', t.includes('On track'), t);
   t = await c.tool('daily_review', { date: daysAgo(1) });
@@ -177,6 +184,12 @@ const has = (t, ...subs) => subs.every((s) => t.includes(s));
   check('negative account warning', has(t, 'WARNING', 'would go negative') && t.includes('-200 EGP'));
   t = await c.tool('can_afford', { amount: 100, account: 'Checking' });
   check('no warning when fine', !t.includes('would go negative') && t.includes('7,350.5 EGP'));
+  r = await c.req('tools/call', { name: 'can_afford', arguments: { amount: true } });
+  check('a yes/no is not an amount', r.result.isError === true);
+  for (const bad of ['constructor', '__proto__']) {
+    r = await c.req('tools/call', { name: 'spending_breakdown', arguments: { group_by: bad } });
+    check(`group_by ${bad} is refused`, r.result.isError === true && r.result.content[0].text.includes('group_by must be'));
+  }
   r = await c.req('tools/call', { name: 'can_afford', arguments: { amount: -5 } });
   check('invalid amount is tool error', r.result.isError === true);
   r = await c.req('tools/call', { name: 'nope', arguments: {} });

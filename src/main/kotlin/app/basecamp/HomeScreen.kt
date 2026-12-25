@@ -1,7 +1,6 @@
 package app.basecamp
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
@@ -27,12 +26,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.basecamp.budget.money
+import app.basecamp.budget.PhoneSummary
 import app.basecamp.budget.moneyWhole
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -92,7 +94,7 @@ private fun ProjectCard(
     badge: @Composable () -> Unit, content: @Composable ColumnScope.() -> Unit,
 ) {
     Card(
-        onClick = onClick, modifier = modifier,
+        onClick = onClick, modifier = modifier.pointerHoverIcon(PointerIcon.Hand),
         shape = RoundedCornerShape(Corners.card),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
@@ -114,7 +116,7 @@ private fun ProjectCard(
 private fun MiniStat(label: String, value: String, modifier: Modifier = Modifier, tone: Color? = null) {
     Column(modifier) {
         Subtle(label, size = 12)
-        Text(value, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = tone ?: MaterialTheme.colorScheme.onSurface)
+        Text(value, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = tone?.let { textTone(it) } ?: MaterialTheme.colorScheme.onSurface)
     }
 }
 
@@ -175,6 +177,20 @@ private fun TodoCard(app: AppState, nav: Nav, modifier: Modifier) {
     }
 }
 
+/** The line under the budget figures, and whether it is a warning. Null when there is no forecast or no plan to compare it with. */
+internal fun paceNote(s: PhoneSummary): Pair<String, Boolean>? {
+    val projected = s.projectedSpend
+    val risk = s.atRisk.firstOrNull()
+    return when {
+        risk != null -> risk.name + " is on pace to go over plan" to true
+        s.planned <= 0 || projected == null -> null
+        // The phone's at-risk list leaves out categories that are over already, so the total has to be checked too.
+        s.spent > s.planned -> "Over this month's plan" to true
+        projected > s.planned -> "On pace to go over this month's plan" to true
+        else -> "On pace to finish within plan." to false
+    }
+}
+
 @Composable
 private fun BudgetCard(app: AppState, nav: Nav, modifier: Modifier) {
     val b = app.budgetView
@@ -191,22 +207,20 @@ private fun BudgetCard(app: AppState, nav: Nav, modifier: Modifier) {
         Column {
             Subtle("Left to spend in " + monthLabel(b.month) + " · from your accounts", size = 12)
             Text(
-                left?.let { money(it) } ?: "-", fontSize = 22.sp, fontWeight = FontWeight.Bold,
+                left?.let { egp(it) + " EGP" } ?: "-", fontSize = 22.sp, fontWeight = FontWeight.Bold,
                 color = if (left != null && left < 0) negativeColor() else MaterialTheme.colorScheme.onSurface,
             )
         }
         if (s == null) return@ProjectCard
         CardProgress(if (s.planned > 0) (s.spent / s.planned).toFloat() else 0f, statusColor(s.status))
-        Subtle("Spent " + money(s.spent) + " of " + money(s.planned) + " planned", size = 13)
+        Subtle("Spent " + egp(s.spent) + (if (s.planned > 0) " of " + egp(s.planned) + " EGP planned" else " EGP, no plan set"), size = 13)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            MiniStat("Safe per day", moneyWhole(s.safePerDay, down = true), Modifier.weight(1f))
-            MiniStat("Income", money(s.received), Modifier.weight(1f))
-            MiniStat("Days left", s.daysLeft.toString(), Modifier.weight(1f))
+            MiniStat("Safe per day" + atLastSync(b), moneyWhole(s.safePerDay, down = true), Modifier.weight(1f))
+            MiniStat("Income", egp(s.received) + " EGP", Modifier.weight(1f))
+            MiniStat("Days left" + atLastSync(b), s.daysLeft.toString(), Modifier.weight(1f))
         }
-        val risk = s.atRisk.firstOrNull()
-        when {
-            risk != null -> Text(risk.name + " is on pace to go over plan", color = watchColor(), fontWeight = FontWeight.Medium, fontSize = 13.sp)
-            s.projectedSpend != null -> Subtle("On pace to finish within plan.", size = 13)
+        paceNote(s)?.let { (text, warn) ->
+            if (warn) Text(text, color = watchColor(), fontWeight = FontWeight.Medium, fontSize = 13.sp) else Subtle(text, size = 13)
         }
         val daily = b.dailySpendThisMonth()
         if (daily.size >= 2 && daily.any { it > 0 }) {
@@ -221,8 +235,8 @@ private fun BudgetCard(app: AppState, nav: Nav, modifier: Modifier) {
 @Composable
 private fun AttentionPanel(app: AppState, nav: Nav) {
     var filter by remember { mutableStateOf(0) }
-    val items = attentionItems(app, 12)
-        .filter { filter == 0 || (filter == 1 && it.page == Page.TASKS) || (filter == 2 && it.page == Page.BUDGET) }.take(6)
+    val project = listOf(null, Page.TASKS, Page.BUDGET)[filter]
+    val items = attentionItems(app).about(project).take(6)
     Panel(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { SectionTitle("Needs attention") }
@@ -236,12 +250,12 @@ private fun AttentionPanel(app: AppState, nav: Nav) {
         if (items.isEmpty()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(10.dp).background(Good, CircleShape))
-                Text("All clear. Nothing needs your attention right now.", modifier = Modifier.padding(start = 10.dp))
+                Text(if (project == null) "All clear. Nothing needs your attention right now." else "Nothing in ${project.label} needs your attention right now.", modifier = Modifier.padding(start = 10.dp))
             }
         }
         items.forEach {
             Row(
-                Modifier.fillMaxWidth().clickable { nav.go(it.page, it.tab) }.padding(vertical = 8.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(Corners.chip)).hoverClick { nav.go(it.page, it.tab) }.padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.size(10.dp).background(it.tone, CircleShape))

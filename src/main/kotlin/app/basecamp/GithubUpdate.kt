@@ -46,7 +46,8 @@ object Versions {
     }
 }
 
-data class ReleaseAsset(val name: String, val url: String, val size: Long)
+/** [sha256] is the hash GitHub lists for the file, or "" when it lists none. */
+data class ReleaseAsset(val name: String, val url: String, val size: Long, val sha256: String = "")
 
 data class ReleaseInfo(
     val version: String,
@@ -71,7 +72,10 @@ object ReleaseJson {
             val list = (0 until assets.length()).mapNotNull { assets.optJSONObject(it) }
             val a = list.firstOrNull { it.optString("name").endsWith(".zip", ignoreCase = true) }
             if (a != null && a.optString("browser_download_url").isNotBlank()) {
-                asset = ReleaseAsset(a.optString("name"), a.optString("browser_download_url"), a.optLong("size", 0))
+                asset = ReleaseAsset(
+                    a.optString("name"), a.optString("browser_download_url"), a.optLong("size", 0),
+                    a.optString("digest").takeIf { it.startsWith("sha256:") }?.removePrefix("sha256:").orEmpty(),
+                )
             }
         }
         return ReleaseInfo(
@@ -91,6 +95,21 @@ object GithubRules {
         if (!"https".equals(u.scheme, ignoreCase = true) || u.userInfo != null) return false
         val host = u.host?.lowercase() ?: return false
         return host == "github.com" || host == "api.github.com" || host.endsWith(".githubusercontent.com")
+    }
+
+    /** True if [file] has the SHA-256 [expected] (hex), or there is none to compare with. */
+    fun matchesSha256(file: File, expected: String): Boolean {
+        if (expected.isEmpty()) return true
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buf = ByteArray(64 * 1024)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                digest.update(buf, 0, n)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }.equals(expected, ignoreCase = true)
     }
 
     /** "owner/repo" with only the characters GitHub allows. */
@@ -199,6 +218,27 @@ class GithubUpdater(
     var working by mutableStateOf<String?>(null); private set
     var progress by mutableStateOf<Float?>(null); private set
     var failed by mutableStateOf(false); private set
+    /** Why the last install did not work, in this run or the one before it; the banner shows it until a retry or Dismiss. */
+    var installError by mutableStateOf<String?>(null); private set
+
+    /** Names the version being installed while the helper works. Still here on the old version at the next start: it failed. */
+    private val pendingFile = File(updateDir, "pending-update.txt")
+
+    init {
+        runCatching {
+            if (pendingFile.isFile) {
+                val wanted = pendingFile.readText().trim()
+                pendingFile.delete()
+                if (Versions.isNewer(wanted, currentVersion)) {
+                    installError = "The update to $wanted did not finish, so you still have $currentVersion. Details are in install.log in BaseCamp's data folder."
+                    status = installError!!
+                    failed = true
+                }
+            }
+        }
+    }
+
+    fun dismissInstallError() { installError = null }
 
     private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "basecamp-github-update").apply { isDaemon = true } }
 
@@ -242,6 +282,7 @@ class GithubUpdater(
         working = "Downloading BaseCamp ${r.version}"
         progress = 0f
         failed = false
+        installError = null
         worker.execute {
             try {
                 val zip = download(asset)
@@ -254,16 +295,19 @@ class GithubUpdater(
                 zip.delete()
                 val pkg = GithubRules.findPackageRoot(staging) ?: error("The download does not contain BaseCamp.exe and its app folder, so it was not installed.")
                 working = "Restarting with the new version"
+                pendingFile.writeText(r.version)
                 launchHelper(pkg, dir)
                 status = "Restarting."
                 Thread.sleep(800)
                 quit()
             } catch (e: Exception) {
                 runCatching { File(updateDir, "staging").deleteRecursively() }
+                pendingFile.delete()
                 working = null
                 progress = null
                 failed = true
                 status = "Update failed: " + (e.message ?: e.javaClass.simpleName)
+                installError = status
             }
         }
     }
@@ -294,6 +338,10 @@ class GithubUpdater(
         } finally {
             c.disconnect()
         }
+        if (!GithubRules.matchesSha256(part, asset.sha256)) {
+            part.delete()
+            throw IOException("The download does not match the file GitHub published, so it was not installed.")
+        }
         val zip = File(updateDir, "BaseCamp-windows-x64.zip")
         zip.delete()
         check(part.renameTo(zip)) { "Could not save the download." }
@@ -307,6 +355,7 @@ class GithubUpdater(
         ProcessBuilder(
             "powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", script.path,
             "-Source", source.path, "-Target", target.path, "-WaitPid", ProcessHandle.current().pid().toString(),
-        ).redirectErrorStream(true).redirectOutput(File(updateDir, "apply-update-output.log")).start()
+        ).directory(updateDir)   // never the install folder, which the helper has to move
+            .redirectErrorStream(true).redirectOutput(File(updateDir, "apply-update-output.log")).start()
     }
 }

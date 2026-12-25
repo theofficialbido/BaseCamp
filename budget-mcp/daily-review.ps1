@@ -23,6 +23,7 @@ if ($Unregister) {
     return
 }
 if ($Register) {
+    $ErrorActionPreference = 'Stop'   # so a failure below ends here instead of reporting success
     $script = $MyInvocation.MyCommand.Path
     $arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$script`" -OutputDir `"$OutputDir`" -Model $Model"
     if ($ClaudePath) { $arguments += " -ClaudePath `"$ClaudePath`"" }
@@ -51,7 +52,7 @@ Then write a short Markdown review (max ~15 lines):
 3. Money in or moved between accounts today, if any.
 4. 'Watch your spending': categories at WATCH/OVER/at risk, and the safe amount per day for the rest of the month. If nothing, say so.
 5. Account balances in one line.
-If the data is stale (more than a day old), say so in the headline. Use only the tools' numbers; never estimate.
+If the data is stale (more than a day old), or daily_review has a NOTE that nothing from today has arrived, say so in the headline and never call that spending today's. Use only the tools' numbers; never estimate.
 '@
 
 try {
@@ -60,6 +61,8 @@ try {
         $found = Get-Command claude -ErrorAction SilentlyContinue
         $claude = if ($found) { $found.Source } else { Join-Path $env:USERPROFILE '.local\bin\claude.exe' }
     }
+    # Claude writes UTF-8; without this PowerShell 5.1 reads it in the console's code page and garbles arrows and Arabic.
+    try { [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false } catch { }
     # With 'Stop', PowerShell 5.1 turns any line claude writes to stderr (an update or deprecation notice) into a
     # terminating error and the review would be thrown away; judge the run by its exit code instead.
     $ErrorActionPreference = 'Continue'

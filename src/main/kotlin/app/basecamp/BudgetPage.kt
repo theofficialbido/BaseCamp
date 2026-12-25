@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -61,6 +61,17 @@ class BudgetUiState {
     var kind by mutableStateOf<EntryKind?>(null)
     var account by mutableStateOf<String?>(null)
     val entriesList = LazyListState()
+    val overviewScroll = ScrollState(0)
+    val historyScroll = ScrollState(0)
+
+    private var listed: Any? = null
+
+    /** Takes Entries back to the top when its [filters] change, but not when it is only shown again after Back. */
+    fun entriesFiltered(filters: Any) {
+        if (listed != null && listed != filters) entriesList.requestScrollToItem(0)
+        listed = filters
+    }
+
     private var historyPick by mutableStateOf<YearMonth?>(null)
     private var historyBase by mutableStateOf<YearMonth?>(null)
 
@@ -166,7 +177,7 @@ internal fun TwoColumns(
 private fun BudgetOverview(app: AppState, nav: Nav) {
     val v = app.budgetView ?: return NoBudget(app, nav, "Budget")
     ScreenColumn {
-        Column(Modifier.verticalScroll(rememberScrollState())) {
+        Column(Modifier.verticalScroll(nav.budgetUi.overviewScroll)) {
             BalanceBanner(app, v)
             Column(
                 Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.lg),
@@ -297,7 +308,7 @@ private fun PaceCard(s: PhoneSummary) {
                     Text(
                         buildAnnotatedString {
                             append("About ")
-                            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(egp(s.safePerDay)) }
+                            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(egp(Math.floor(s.safePerDay))) }
                             append(" EGP a day")
                         },
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Normal),
@@ -311,8 +322,9 @@ private fun PaceCard(s: PhoneSummary) {
                     Text("Month-end projection not available yet", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     Text(
-                        "At this pace: ${egp(projected)} of ${egp(s.planned)} planned", style = MaterialTheme.typography.bodySmall,
-                        color = if (projected > s.planned) watchColor() else MaterialTheme.colorScheme.onSurfaceVariant,
+                        if (s.planned > 0) "At this pace: ${egp(projected)} of ${egp(s.planned)} planned" else "At this pace: ${egp(projected)} EGP this month",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (s.planned > 0 && projected > s.planned) watchColor() else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 s.atRisk.firstOrNull()?.let { c ->
@@ -349,7 +361,7 @@ internal fun CategoryCard(t: CategoryLine, onClick: () -> Unit) {
                 Spacer(Modifier.width(Spacing.md))
                 Column(Modifier.weight(1f)) {
                     Text(t.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("${egp(t.actual)} of ${egp(t.planned)} EGP", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    Text(if (t.planned > 0) "${egp(t.actual)} of ${egp(t.planned)} EGP" else "${egp(t.actual)} EGP, no plan set", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
                 Spacer(Modifier.width(Spacing.sm))
                 Pill(t.status, color)

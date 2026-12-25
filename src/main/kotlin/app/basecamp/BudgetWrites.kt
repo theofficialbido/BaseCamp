@@ -1,5 +1,6 @@
 package app.basecamp
 
+import app.budgetsync.helper.BOOK_DATES
 import app.budgetsync.helper.ClosingRow
 import app.budgetsync.helper.EntryChange
 import app.budgetsync.helper.EntryRef
@@ -28,6 +29,9 @@ internal fun rawReply(ex: HttpExchange, code: Int, json: String) {
     ex.responseBody.use { it.write(bytes) }
 }
 
+private fun bookDate(text: String): LocalDate =
+    LocalDate.parse(text).also { require(it in BOOK_DATES) { "date is out of range" } }
+
 /** The routes that change the workbook: expenses, entry edits, plans, categories and month-end decisions. */
 internal fun registerWrites(
     s: HttpServer, prefix: String, svc: () -> BudgetService,
@@ -50,7 +54,7 @@ internal fun registerWrites(
                     val amount = n.path("amount").asDouble(Double.NaN)
                     require(amount.isFinite() && amount > 0) { "amount must be positive" }
                     val change = EntryChange(
-                        ref, LocalDate.parse(n.path("date").asText()), n.path("category").asText("").trim(),
+                        ref, bookDate(n.path("date").asText()), n.path("category").asText("").trim(),
                         n.path("description").asText("").trim(), amount,
                     )
                     json(ex, 200, mapOf("status" to svc().book.updateEntry(change)))
@@ -94,7 +98,7 @@ internal fun registerWrites(
                 val amount = n.path("amount").asDouble(Double.NaN)
                 require(amount.isFinite() && amount > 0) { "amount must be positive" }
                 NewExpense(
-                    id, LocalDate.parse(n.path("date").asText()), n.path("category").asText("").trim(),
+                    id, bookDate(n.path("date").asText()), n.path("category").asText("").trim(),
                     n.path("description").asText("").trim(), amount,
                 )
             }

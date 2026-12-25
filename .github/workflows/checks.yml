@@ -1,0 +1,56 @@
+# Unit tests, the budget MCP tests, script syntax checks and the packaged build. Needs no secrets.
+# Actions are pinned to commit SHAs.
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    # Windows: the app is a Windows program, and createDistributable packages for the system it runs on.
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: gradle/actions/wrapper-validation@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+      - name: Unit tests and packaged build
+        run: ./gradlew test createDistributable --continue --console=plain
+
+  scripts:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Budget MCP server
+        run: |
+          node --check budget-mcp/server.js
+          node budget-mcp/test.js
+      - name: PowerShell syntax
+        shell: powershell
+        run: |
+          $bad = 0
+          foreach ($file in git ls-files '*.ps1') {
+              $errors = $null
+              [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$null, [ref]$errors) | Out-Null
+              $errors | ForEach-Object { Write-Host "$file : $_"; $bad++ }
+          }
+          if ($bad) { exit 1 }

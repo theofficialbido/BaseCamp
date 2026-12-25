@@ -1,6 +1,5 @@
 package app.basecamp
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -9,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -110,7 +111,7 @@ fun ReviewScreen(app: AppState) {
                     Field("Focus for next week", nextFocus) { v -> edit { it.copy(nextFocus = v) } }
                     Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Button(onClick = {
-                            app.saveReview(
+                            val saved = app.saveReview(
                                 WeeklyReview(
                                     weekStart = LocalDate.ofEpochDay(weekStart).toString(),
                                     planWeekNo = stat?.weekNo,
@@ -121,8 +122,7 @@ fun ReviewScreen(app: AppState) {
                                     savedAt = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")),
                                 )
                             )
-                            app.reviewDrafts.remove(weekStart)
-                            savedNote = "Saved. It is now part of the notes folder."
+                            savedNote = if (saved) "Saved. It is now part of the notes folder." else "Not saved."
                         }, enabled = ReviewDraft.parseHours(hours) != null) { Text(if (existing == null) "Save review" else "Update review") }
                         if (ReviewDraft.parseHours(hours) == null) Subtle("Enter the hours as a number, like 12.5.", Modifier.padding(start = 14.dp))
                         savedNote?.let { Subtle(it, Modifier.padding(start = 14.dp)) }
@@ -137,7 +137,7 @@ fun ReviewScreen(app: AppState) {
                 if (app.reviews.isEmpty()) Subtle("Your saved reviews will appear here.")
                 app.reviews.forEach { r ->
                     val ws = LocalDate.parse(r.weekStart).toEpochDay()
-                    Panel(Modifier.fillMaxWidth().clickable { app.reviewWeek = ws }) {
+                    Panel(Modifier.fillMaxWidth().clip(RoundedCornerShape(Corners.card)).hoverClick { app.reviewWeek = ws }) {
                         Text("Week of ${fmtShort(ws)}", fontWeight = FontWeight.SemiBold)
                         Subtle("${String.format(java.util.Locale.US, "%.1f", r.hoursDone)} h  ·  energy ${r.energy}/5")
                         if (r.learned.isNotBlank()) {
@@ -179,7 +179,9 @@ data class ReviewDraft(
 
         /** What the form shows when nothing has been typed yet: the saved review, or the plan's done hours. */
         fun initial(existing: WeeklyReview?, doneMinutes: Int) = ReviewDraft(
-            hours = String.format(java.util.Locale.US, "%.1f", existing?.hoursDone ?: (doneMinutes / 60.0)),
+            // A saved figure is shown exactly, or "Update review" would save the rounded one.
+            hours = existing?.let { java.math.BigDecimal.valueOf(it.hoursDone).stripTrailingZeros().toPlainString() }
+                ?: String.format(java.util.Locale.US, "%.1f", doneMinutes / 60.0),
             energy = existing?.energy ?: 3,
             wentWell = existing?.wentWell ?: "", blockers = existing?.blockers ?: "", learned = existing?.learned ?: "",
             links = existing?.links ?: "", nextFocus = existing?.nextFocus ?: "",

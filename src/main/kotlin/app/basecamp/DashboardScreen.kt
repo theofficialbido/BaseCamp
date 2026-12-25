@@ -25,9 +25,10 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
-private val DayFmt = DateTimeFormatter.ofPattern("EEE d MMM yyyy")
-private val ShortFmt = DateTimeFormatter.ofPattern("d MMM")
+private val DayFmt = DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.ENGLISH)
+private val ShortFmt = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
 
 fun fmtDay(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).format(DayFmt)
 fun fmtShort(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).format(ShortFmt)
@@ -103,7 +104,7 @@ fun DashboardScreen(app: AppState, onOpenSettings: () -> Unit) {
 
             if (last != null && app.nowMillis - last > 24L * 60 * 60 * 1000) {
                 Panel(Modifier.fillMaxWidth()) {
-                    Text("Phone data is ${ago(last, app.nowMillis)}", fontWeight = FontWeight.SemiBold, color = Warn)
+                    Text("Phone last synced ${ago(last, app.nowMillis)}", fontWeight = FontWeight.SemiBold, color = textTone(Warn))
                     Subtle("Progress below may be out of date. Open the phone app on the same Wi-Fi to refresh.")
                 }
             }
@@ -131,7 +132,7 @@ private fun BehindCard(a: Analysis) {
     Panel(Modifier.fillMaxWidth()) {
         Text(
             plural(a.overdueTasks.size, "overdue task") + ", ${formatMinutes(a.overdueMinutes)} of work",
-            color = a.status.color(), fontWeight = FontWeight.Bold, fontSize = 18.sp,
+            color = textTone(a.status.color()), fontWeight = FontWeight.Bold, fontSize = 18.sp,
         )
         Subtle(
             "Your own rule is to shift, not squeeze. On the phone: Plan screen, Behind? Shift the plan by " +
@@ -197,7 +198,7 @@ private fun MilestonesPanel(a: Analysis) {
             Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.Top) {
                 Icon(
                     if (m.done) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
-                    contentDescription = null,
+                    contentDescription = if (m.done) "Done" else if (overdue) "Overdue" else "Not done",
                     tint = if (m.done) Good else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(end = 10.dp),
                 )

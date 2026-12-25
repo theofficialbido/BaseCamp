@@ -35,9 +35,10 @@ import androidx.compose.ui.unit.sp
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import javax.swing.JFileChooser
 
-private val WhenFmt = DateTimeFormatter.ofPattern("d MMM, HH:mm")
+private val WhenFmt = DateTimeFormatter.ofPattern("d MMM, HH:mm", Locale.ENGLISH)
 
 private fun whenText(millis: Long): String = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).format(WhenFmt)
 
@@ -51,7 +52,7 @@ fun UpdateStatus.label(): String = when (this) {
 fun UpdateStatus.tone() = when (this) {
     UpdateStatus.UP_TO_DATE -> Good
     UpdateStatus.OUT_OF_DATE -> Warn
-    UpdateStatus.SENT -> androidx.compose.ui.graphics.Color(0xFF4553C4)
+    UpdateStatus.SENT -> SentTone
     UpdateStatus.NEVER_REPORTED -> NeutralGrey
 }
 
@@ -66,8 +67,8 @@ fun PhoneAppsPanel(app: AppState) {
         SectionTitle("App updates")
         Subtle(
             "Each button builds the app from its project folder if anything changed. \"Update BaseCamp\" then restarts this " +
-                "app on the new version. \"Update phone\" hands the new version to the phone on its next sync; the phone " +
-                "downloads it from this PC and installs it. Your data is kept either way.",
+                "app on the new version. \"Update phone\" makes the new version ready for the phone: ToDo installs it on its next " +
+                "sync, Budget Tracker when it checks for updates with BaseCamp as its update source. Your data is kept either way.",
         )
         DesktopAppCard(app, app.desktopUpdate.info)
         PhoneApp.values().forEach { a ->
@@ -87,7 +88,7 @@ private fun DesktopAppCard(app: AppState, i: DesktopUpdateInfo) {
             Box(Modifier.padding(start = 12.dp).size(9.dp).background(status.tone(), CircleShape))
             Text(
                 if (running == null) "Development run" else status.label(),
-                color = status.tone(), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp),
+                color = textTone(status.tone()), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp),
             )
         }
         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
@@ -127,7 +128,7 @@ private fun DevVersionColumn(devVersion: String?, sourceChangedAt: Long?) {
     Column {
         Subtle("Latest in development", size = 12)
         if (sourceChangedAt == null) {
-            Text("Project not found", fontSize = 14.sp, color = Warn)
+            Text("Project not found", fontSize = 14.sp, color = textTone(Warn))
         } else {
             Text(devVersion ?: "Version not set", fontFamily = FontFamily.Monospace, fontSize = 14.sp)
             Subtle("Last changed " + whenText(sourceChangedAt), size = 12)
@@ -174,7 +175,10 @@ private fun PhoneAppCard(app: AppState, a: PhoneApp, i: PhoneAppInfo) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(a.label, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             Box(Modifier.padding(start = 12.dp).size(9.dp).background(status.tone(), CircleShape))
-            Text(status.label(), color = status.tone(), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp))
+            Text(
+                if (status == UpdateStatus.SENT && a == PhoneApp.BUDGET) "Ready, waiting for the phone to check" else status.label(),
+                color = textTone(status.tone()), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp),
+            )
         }
         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
             Column {
@@ -193,7 +197,7 @@ private fun PhoneAppCard(app: AppState, a: PhoneApp, i: PhoneAppInfo) {
         }
         Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Button(onClick = { app.phoneUpdates.updatePhone(a) }, enabled = i.working == null) {
-                Text(if (status == UpdateStatus.SENT) "Rebuild and send again" else "Update phone")
+                Text(if (status != UpdateStatus.SENT) "Update phone" else if (a == PhoneApp.BUDGET) "Rebuild" else "Rebuild and send again")
             }
             if (status == UpdateStatus.SENT) TextButton(onClick = { app.phoneUpdates.cancelOffer(a) }) { Text("Withdraw") }
             OutlinedButton(onClick = { chooseProject(app.settings.project(a))?.let { app.setProjectDir(a, it) } }) { Text("Project folder") }

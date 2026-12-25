@@ -159,6 +159,66 @@ class DesktopTest {
     }
 
     @Test
+    fun choosingAFolderWithItsOwnFilesNeverOverwritesThem() {
+        val project = tmp.newFolder("project")
+        val own = java.io.File(project, "CLAUDE.md").apply { writeText("# My project rules") }
+        val dir = DataDir(tmp.newFolder("data"))
+        File_settings(dir, tmp.newFolder("memory").path)
+        val app = AppState(dir, autoPollBudget = false, budgetDataDir = tmp.newFolder("budget").toPath())
+        try {
+            app.setMemoryDir(project.path)
+            app.flush()
+            assertEquals("# My project rules", own.readText())
+            val notes = java.io.File(project, "BaseCamp Notes")
+            assertEquals(notes.path, app.settings.memoryDir)
+            assertTrue(java.io.File(notes, "CLAUDE.md").exists())
+            // A folder BaseCamp wrote before is used as it is.
+            assertEquals(notes, MemoryWriter.folderFor(notes))
+        } finally {
+            app.shutdown()
+        }
+    }
+
+    @Test
+    fun aFailedSaveIsReportedAndChangesNothing() {
+        val dir = DataDir(tmp.newFolder("data"))
+        File_settings(dir, tmp.newFolder("memory").path)
+        val app = AppState(dir, autoPollBudget = false, budgetDataDir = tmp.newFolder("budget").toPath())
+        try {
+            // A folder with something in it cannot be replaced by a file, whoever runs the test.
+            java.io.File(dir.portfolioFile, "x").mkdirs()
+            val item = PortfolioItem("a", "A", PortfolioKind.PROJECT, PortfolioStatus.IDEA, "", "", "")
+            assertFalse(app.savePortfolio(listOf(item)))
+            assertTrue(app.portfolio.isEmpty())
+            assertTrue(app.saveError!!.contains("portfolio"))
+            dir.portfolioFile.deleteRecursively()
+            assertTrue(app.savePortfolio(listOf(item)))
+            assertEquals(null, app.saveError)
+        } finally {
+            app.shutdown()
+        }
+    }
+
+    @Test
+    fun unsavedReviewTextSurvivesARestartUntilItIsSaved() {
+        val dir = DataDir(tmp.newFolder("data"))
+        File_settings(dir, tmp.newFolder("memory").path)
+        val budget = tmp.newFolder("budget").toPath()
+        val week = LocalDate.of(2026, 10, 17).toEpochDay()
+        val draft = ReviewDraft("4.5", 2, "ok", "", "pipes", "", "more")
+        AppState(dir, autoPollBudget = false, budgetDataDir = budget).apply { reviewDrafts[week] = draft }.shutdown()
+        val again = AppState(dir, autoPollBudget = false, budgetDataDir = budget)
+        try {
+            assertEquals(draft, again.reviewDrafts[week])
+            assertTrue(again.saveReview(WeeklyReview("2026-10-17", 1, 4.5, 2, "ok", "", "pipes", "", "more", "now")))
+            assertTrue(again.reviewDrafts.isEmpty())
+            assertFalse(dir.reviewDraftsFile.exists())
+        } finally {
+            again.shutdown()
+        }
+    }
+
+    @Test
     fun aHugeWriteUpNumberInThePlanDoesNotBreakSyncs() {
         val dir = DataDir(tmp.newFolder("data"))
         File_settings(dir, tmp.newFolder("memory").path)
