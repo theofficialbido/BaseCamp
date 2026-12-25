@@ -291,9 +291,15 @@ object ReviewStore {
                 blockers = d.optString("blockers"), learned = d.optString("learned"), links = d.optString("links"), nextFocus = d.optString("nextFocus"),
             )
         }
-    }.getOrDefault(emptyMap())
+    }.getOrElse {
+        // Closing with nothing typed deletes the file, so keep a copy of one that could not be read.
+        if (dir.reviewDraftsFile.exists()) runCatching { keepCopy(dir.reviewDraftsFile) }
+        emptyMap()
+    }
 
     fun saveDrafts(dir: DataDir, drafts: Map<Long, ReviewDraft>) {
+        // Still not copied: this throws again while it cannot be read, which leaves the file as it is.
+        if (dir.reviewDraftsFile in uncopied && dir.reviewDraftsFile.exists()) keepCopy(dir.reviewDraftsFile)
         if (drafts.isEmpty()) {
             dir.reviewDraftsFile.delete()
             return

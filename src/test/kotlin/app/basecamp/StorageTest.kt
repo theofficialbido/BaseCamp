@@ -20,6 +20,14 @@ class StorageTest {
         assertEquals("[{\"date\":\"2026-10-01\",", kept(dir, dir.historyFile).single().readText())
     }
 
+    @Test fun unreadableReviewDraftsSurviveClosing() {
+        val dir = DataDir(tmp.newFolder("data"))
+        dir.reviewDraftsFile.writeText("{\"20000\":{\"hours\":\"3\"")   // cut off
+        assertEquals(emptyMap<Long, ReviewDraft>(), ReviewStore.loadDrafts(dir))
+        ReviewStore.saveDrafts(dir, emptyMap())   // what closing the app does
+        assertEquals("{\"20000\":{\"hours\":\"3\"", kept(dir, dir.reviewDraftsFile).single().readText())
+    }
+
     @Test fun onlyOneCopyHoldsTheInstanceLock() {
         val file = File(tmp.newFolder("lock"), "instance.lock")
         val first = InstanceLock.acquire(file, waitMs = 0)!!
