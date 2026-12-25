@@ -1,14 +1,14 @@
 [versions]
 kotlin = "2.0.21"
-composeMp = "1.7.0"
-coroutines = "1.9.0"
+composeMp = "1.7.3"
+coroutines = "1.10.2"
 junit = "4.13.2"
-json = "20240303"
-poi = "5.3.0"
-jackson = "2.17.2"
-jmdns = "3.5.9"
+json = "20261213"
+poi = "5.5.1"
+jackson = "2.21.10"
+jmdns = "3.5.12"
 slf4j = "1.7.36"
-jna = "5.14.0"
+jna = "5.19.1"
 
 [libraries]
 json = { module = "org.json:json", version.ref = "json" }
