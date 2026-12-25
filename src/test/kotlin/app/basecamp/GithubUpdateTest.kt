@@ -42,6 +42,17 @@ class GithubUpdateTest {
         assertTrue(GithubRules.isAllowedUrl(r.asset!!.url))
     }
 
+    @Test fun aDownloadThatDiffersFromGithubsHashIsRejected() {
+        val file = Files.createTempFile("asset", ".zip").toFile().apply { writeText("abc") }
+        val abc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        val listed = """{"tag_name":"v2","assets":[{"name":"a.zip","browser_download_url":"https://github.com/a.zip","digest":"sha256:$abc"}]}"""
+        assertEquals(abc, ReleaseJson.parse(listed)?.asset?.sha256)
+        assertTrue(GithubRules.matchesSha256(file, abc.uppercase()))
+        assertTrue(GithubRules.matchesSha256(file, ""), "no hash listed")
+        file.appendText("d")
+        assertFalse(GithubRules.matchesSha256(file, abc))
+    }
+
     @Test fun draftsPreReleasesAndMissingAssetsAreHandled() {
         assertNull(ReleaseJson.parse("""{"tag_name":"v2","draft":true}"""))
         assertNull(ReleaseJson.parse("""{"tag_name":"v2","prerelease":true}"""))

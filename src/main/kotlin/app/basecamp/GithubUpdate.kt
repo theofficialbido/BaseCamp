@@ -46,7 +46,8 @@ object Versions {
     }
 }
 
-data class ReleaseAsset(val name: String, val url: String, val size: Long)
+/** [sha256] is the hash GitHub lists for the file, or "" when it lists none. */
+data class ReleaseAsset(val name: String, val url: String, val size: Long, val sha256: String = "")
 
 data class ReleaseInfo(
     val version: String,
@@ -71,7 +72,10 @@ object ReleaseJson {
             val list = (0 until assets.length()).mapNotNull { assets.optJSONObject(it) }
             val a = list.firstOrNull { it.optString("name").endsWith(".zip", ignoreCase = true) }
             if (a != null && a.optString("browser_download_url").isNotBlank()) {
-                asset = ReleaseAsset(a.optString("name"), a.optString("browser_download_url"), a.optLong("size", 0))
+                asset = ReleaseAsset(
+                    a.optString("name"), a.optString("browser_download_url"), a.optLong("size", 0),
+                    a.optString("digest").takeIf { it.startsWith("sha256:") }?.removePrefix("sha256:").orEmpty(),
+                )
             }
         }
         return ReleaseInfo(
@@ -91,6 +95,21 @@ object GithubRules {
         if (!"https".equals(u.scheme, ignoreCase = true) || u.userInfo != null) return false
         val host = u.host?.lowercase() ?: return false
         return host == "github.com" || host == "api.github.com" || host.endsWith(".githubusercontent.com")
+    }
+
+    /** True if [file] has the SHA-256 [expected] (hex), or there is none to compare with. */
+    fun matchesSha256(file: File, expected: String): Boolean {
+        if (expected.isEmpty()) return true
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buf = ByteArray(64 * 1024)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                digest.update(buf, 0, n)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }.equals(expected, ignoreCase = true)
     }
 
     /** "owner/repo" with only the characters GitHub allows. */
@@ -318,6 +337,10 @@ class GithubUpdater(
             }
         } finally {
             c.disconnect()
+        }
+        if (!GithubRules.matchesSha256(part, asset.sha256)) {
+            part.delete()
+            throw IOException("The download does not match the file GitHub published, so it was not installed.")
         }
         val zip = File(updateDir, "BaseCamp-windows-x64.zip")
         zip.delete()
