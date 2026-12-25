@@ -198,7 +198,7 @@ private fun MilestonesPanel(a: Analysis) {
             Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.Top) {
                 Icon(
                     if (m.done) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
-                    contentDescription = null,
+                    contentDescription = if (m.done) "Done" else if (overdue) "Overdue" else "Not done",
                     tint = if (m.done) Good else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(end = 10.dp),
                 )
