@@ -21,14 +21,32 @@ fun writeAtomic(file: Path, text: String) {
     val tmp = Files.createTempFile(file.toAbsolutePath().parent, file.fileName.toString() + ".", ".tmp")
     try {
         Files.write(tmp, text.toByteArray(StandardCharsets.UTF_8))
-        // Windows cannot replace one file from two threads at once (AccessDenied / FileAlreadyExists), so moves take turns.
-        synchronized(moveLock) { Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING) }
+        moveReplacing(tmp, file)
     } finally {
         Files.deleteIfExists(tmp)
     }
 }
 
 private val moveLock = Any()
+
+/**
+ * Renames [tmp] over [target] in one step, so there is never a moment without the file: without ATOMIC_MOVE, Java on
+ * Windows deletes the target first and a crash in between loses it. Retries while another program holds the target.
+ */
+fun moveReplacing(tmp: Path, target: Path) {
+    var tries = 0
+    while (true) {
+        try {
+            // Windows cannot replace one file from two threads at once, so moves take turns.
+            synchronized(moveLock) { Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE) }
+            return
+        } catch (e: java.io.IOException) {
+            // Antivirus, a backup or a reader may hold the file for a moment.
+            if (++tries >= 20) throw e
+            Thread.sleep(25)
+        }
+    }
+}
 
 /**
  * Takes one snapshot from the phone: keeps it as the redundancy copy, writes the briefing files, and applies whatever the

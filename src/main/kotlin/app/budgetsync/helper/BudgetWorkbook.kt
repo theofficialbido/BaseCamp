@@ -664,7 +664,14 @@ class BudgetWorkbook(private val path: Path, private val dataDir: Path) {
             try {
                 Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
             } catch (_: AtomicMoveNotSupportedException) {
-                Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING)
+                // The data folder is on another drive than the workbook: copy next to it first, then swap in one step.
+                val beside = path.resolveSibling(path.fileName.toString() + ".sync-tmp")
+                try {
+                    Files.copy(tmp, beside, StandardCopyOption.REPLACE_EXISTING)
+                    Files.move(beside, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+                } finally {
+                    Files.deleteIfExists(beside)
+                }
             }
         } catch (e: IOException) {
             throw BusyException("Budget.xlsx is locked (${e.javaClass.simpleName})")

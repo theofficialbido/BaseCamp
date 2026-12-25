@@ -10,6 +10,24 @@ import kotlin.test.assertTrue
 
 class WriteAtomicTest {
     @Test
+    fun aReaderNeverFindsTheFileMissingWhileItIsReplaced() {
+        val file = Files.createTempDirectory("write-atomic").resolve("synced-ids.json")
+        writeAtomic(file, "0")
+        val done = java.util.concurrent.atomic.AtomicBoolean()
+        val missing = java.util.concurrent.atomic.AtomicInteger()
+        val watcher = Thread { while (!done.get()) { if (Files.notExists(file)) missing.incrementAndGet() } }
+        watcher.start()
+        try {
+            repeat(500) { writeAtomic(file, it.toString()) }
+        } finally {
+            done.set(true)
+            watcher.join()
+        }
+        assertEquals(0, missing.get())
+        assertEquals("499", Files.readString(file))
+    }
+
+    @Test
     fun overlappingWritersOfTheSameFileNeverFailOrMix() {
         val dir = Files.createTempDirectory("write-atomic")
         val file = dir.resolve("snapshot.json")
